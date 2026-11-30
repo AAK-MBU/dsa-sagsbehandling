@@ -65,18 +65,44 @@
     {#if soeskende.length === 0}
       <p class="px-6 py-5 text-[13px] text-gray-500">Ingen søskende registreret (børn med samme forældremyndighedsindehaver).</p>
     {:else}
-      <ul class="px-6 py-4 divide-y divide-gray-100 text-[13px]">
-        {#each soeskende as s (s.cpr)}
-          <li class="py-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <a href="/elev/{s.cpr}" class="font-semibold text-dsa-700 hover:underline">{s.adresseringsnavn ?? "—"}</a>
-            <span class="font-mono text-gray-500">{formatCpr(s.cpr)}</span>
-            <span class="text-gray-600">{s.skole_navn ?? "Ingen skole"}{s.elevklassetrin ? ` · ${s.elevklassetrin} klasse` : ""}</span>
-            {#each s.sager as x}
-              <span class="px-2 py-0.5 rounded bg-gray-100 text-gray-700 text-[12px]">{x.beskrivelse}: {x.status_tekst}{x.skoletilbud ? ` · ${x.skoletilbud}` : ""}</span>
+      <!-- A table with headings, so an empty cell reads as "no school" and
+           not as a stray word. Cases are one per line. Borders and padding
+           come from the global td/th rules in app.css, as every table. -->
+      <div class="px-6 py-4 overflow-x-auto">
+        <table class="w-full text-[13px] text-left">
+          <thead>
+            <tr class="text-[12px] text-gray-500 bg-gray-50">
+              <th class="font-semibold">Navn</th>
+              <th class="font-semibold">CPR</th>
+              <th class="font-semibold">Nuværende skole</th>
+              <th class="font-semibold">Klassetrin</th>
+              <th class="font-semibold">Sager i DSA</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each soeskende as s (s.cpr)}
+              <tr class="align-top">
+                <td>
+                  <a href="/elev/{s.cpr}" class="font-semibold text-dsa-700 hover:underline">{s.adresseringsnavn ?? "—"}</a>
+                  {#if s.navne_adresse_beskyttelse}
+                    <span class="ml-1.5 inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-red-100 text-red-700">Navne- og adressebeskyttet</span>
+                  {/if}
+                </td>
+                <td class="font-mono text-gray-500 whitespace-nowrap">{formatCpr(s.cpr)}</td>
+                <td class="text-gray-700">{s.skole_navn ?? "—"}</td>
+                <td class="text-gray-700">{s.elevklassetrin ?? "—"}</td>
+                <td class="text-gray-700">
+                  {#each s.sager as x}
+                    <div>{x.beskrivelse} · {x.status_tekst}{x.skoletilbud ? ` · ${x.skoletilbud}` : ""}</div>
+                  {:else}
+                    <span class="text-gray-400">Ingen</span>
+                  {/each}
+                </td>
+              </tr>
             {/each}
-          </li>
-        {/each}
-      </ul>
+          </tbody>
+        </table>
+      </div>
     {/if}
   </div>
 
