@@ -162,3 +162,23 @@ export function iDagISO(): string {
 export function datoDel(value: string | null | undefined): string {
   return value ? String(value).slice(0, 10) : "";
 }
+
+const MAANEDER = [
+  "januar", "februar", "marts", "april", "maj", "juni",
+  "juli", "august", "september", "oktober", "november", "december",
+];
+
+/**
+ * A date written out in Danish, "1. august 2023", for running text where
+ * "01-08-2023" reads as a code. Read straight off the ISO string, for the
+ * timezone reason given at datoDel, and with a fixed month list rather than
+ * Intl, so the server and the browser cannot disagree. Empty or not a date:
+ * "".
+ */
+export function langDato(value: string | null | undefined): string {
+  const iso = datoDel(value);
+  if (!ISO_DATE.test(iso)) return "";
+  const [aar, maaned, dag] = iso.split("-").map(Number);
+  const navn = MAANEDER[maaned - 1];
+  return navn ? `${dag}. ${navn} ${aar}` : "";
+}

@@ -544,7 +544,10 @@
 
 
   <!-- ================= Sagsforløb, beside the card ================= -->
-  <aside class="rounded-lg overflow-hidden kort xl:sticky xl:top-4">
+  <!-- Hangs at --fast-top (app.css), below the top bar and, on the student
+       page, the name bar. The list scrolls inside a box that never reaches
+       past the bottom of the window. -->
+  <aside class="rounded-lg overflow-hidden kort xl:sticky xl:top-(--fast-top)">
     <div class="px-5 py-3 border-b border-gray-100">
       <h3 class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Sagsforløb</h3>
     </div>
@@ -555,7 +558,7 @@
     {#if sagsforloeb.length === 0}
       <p class="px-5 py-4 text-sm text-gray-500">Ingen hændelser endnu.</p>
     {:else}
-      <ol class="px-5 py-4 space-y-3 max-h-[70vh] overflow-y-auto">
+      <ol class="px-5 py-4 space-y-3 max-h-[70vh] xl:max-h-[calc(100vh-var(--fast-top)-9rem)] overflow-y-auto">
         {#each sagsforloeb as a (a.aktivitet_id)}
           <li class="flex gap-2 text-[13px]">
             <div class="flex-1">

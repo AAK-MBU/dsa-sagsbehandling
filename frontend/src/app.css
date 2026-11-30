@@ -108,6 +108,19 @@ tbody tr:nth-child(even) {
 }
 
 
+/* DSA: how far down the page anything that sticks while scrolling must stay,
+   so it does not slide in under the bars above it. One place, so everything
+   follows if a bar changes height:
+     --topbjaelke-hoejde  the purple top bar (TopNav), which sticks to the top
+     --fast-top           where a sticky element on the page hangs
+   The student page (/elev/[cpr]) adds its name bar to --fast-top. Pixels, not
+   rem, so the student page's scroll watcher can read the numbers directly. */
+:root {
+  --topbjaelke-hoejde: 56px;
+  --fast-top: calc(var(--topbjaelke-hoejde) + 16px);
+}
+
+
 /* DSA: a card or table surface — white, with a real border and shadow, as
    befordringssystemet's "bg-white border border-gray-300 rounded-lg shadow".
    Without the border, white on the light backdrop blurred together. A
