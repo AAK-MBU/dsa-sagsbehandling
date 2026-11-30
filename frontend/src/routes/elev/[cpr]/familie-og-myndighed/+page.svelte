@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { langDato } from "$lib/dates";
   import type { Soeskende } from "$lib/skoleskifter";
   import { formatCpr } from "$lib/tableColumnConfig";
 
@@ -21,6 +22,17 @@
   // it is registered. The name stays: caseworkers need to know who it is.
   const adresse = (beskyttet: boolean | null, tekst: string | null) =>
     beskyttet ? "Beskyttet" : (tekst ?? "—");
+
+  // "Hasle Skole (1. august 2023 - Søskendegaranti)". Whatever the backend
+  // does not send yet (R6) is left out: no start date, just the school; no
+  // garanti answer, just the school and the date.
+  const skoleDetaljer = (s: Soeskende) => {
+    const dele = [
+      langDato(s.skole_startdato),
+      s.soeskendegaranti === true ? "Søskendegaranti" : s.soeskendegaranti === false ? "Ingen søskendegaranti" : ""
+    ].filter(Boolean);
+    return dele.length > 0 ? ` (${dele.join(" - ")})` : "";
+  };
 
   // A BIT read through text(): false or 0. NULL (not registered) is not a
   // restriction. Same test as the warning in the layout.
@@ -89,7 +101,9 @@
                   {/if}
                 </td>
                 <td class="font-mono text-gray-500 whitespace-nowrap">{formatCpr(s.cpr)}</td>
-                <td class="text-gray-700">{s.skole_navn ?? "—"}</td>
+                <td class="text-gray-700">
+                  {#if s.skole_navn}{s.skole_navn}{skoleDetaljer(s)}{:else}—{/if}
+                </td>
                 <td class="text-gray-700">{s.elevklassetrin ?? "—"}</td>
                 <td class="text-gray-700">
                   {#each s.sager as x}
