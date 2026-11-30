@@ -11,13 +11,14 @@
    * The student page — one per child, for every area.
    *
    * Laid out as befordringssystemet's /sag/[cpr]: a person header with the
-   * protection warnings above it and Elev / Forældremyndighed on the right,
-   * then the stamdata card. Under the card, DSA's own part: tabs about the
-   * child, each its own route, so the back button and a reload stay on it.
+   * protection warnings above it, then the stamdata card. Under the card,
+   * DSA's own part: tabs about the child, each its own route, so the back
+   * button and a reload stay on it. The custody holders are a tab too
+   * (Familie og myndighed); there is no Elev / Forældremyndighed switch.
    *
    *   Aktiv sag              /elev/{cpr}               the open case, any area
    *   Skolehistorik          /elev/{cpr}/skolehistorik
-   *   Søskende               /elev/{cpr}/soeskende
+   *   Familie og myndighed   /elev/{cpr}/familie-og-myndighed
    *   Tidligere afgørelser   /elev/{cpr}/afgoerelser   closed cases, any area
    *   Sprog og støtte        /elev/{cpr}/sprog-og-stoette
    *
@@ -30,8 +31,6 @@
   const stamdata = $derived(data.stamdata);
   const parents = $derived(data.parents as any[]);
   const cpr = $derived(stamdata.cpr as string);
-
-  const paaForaeldre = $derived(($page.route.id ?? "").endsWith("/foraeldremyndighed"));
 
   const aktiv = $derived((data.aktiveSager as ElevSag[])[0] ?? null);
 
@@ -46,7 +45,7 @@
   const faner = $derived<Fane[]>([
     { href: `/elev/${cpr}`, label: "Aktiv sag", route: "/elev/[cpr]", detalje: aktivTekst },
     { href: `/elev/${cpr}/skolehistorik`, label: "Skolehistorik", route: "/elev/[cpr]/skolehistorik" },
-    { href: `/elev/${cpr}/soeskende`, label: "Søskende", route: "/elev/[cpr]/soeskende", antal: data.soeskende.length },
+    { href: `/elev/${cpr}/familie-og-myndighed`, label: "Familie og myndighed", route: "/elev/[cpr]/familie-og-myndighed" },
     { href: `/elev/${cpr}/afgoerelser`, label: "Tidligere afgørelser", route: "/elev/[cpr]/afgoerelser", antal: data.afgoerelser.length },
     { href: `/elev/${cpr}/sprog-og-stoette`, label: "Sprog og støtte", route: "/elev/[cpr]/sprog-og-stoette" }
   ]);
@@ -84,11 +83,6 @@
   }
 
   const alder = $derived(alderFraCpr(cpr));
-
-  const knapStil = (aktiv: boolean) =>
-    aktiv
-      ? "background-color: #271347; color: #ffffff; border-color: #271347;"
-      : "background-color: #ffffff; color: #374151; border-color: #d1d5db;";
 </script>
 
 
@@ -121,7 +115,7 @@
 
 
     <!-- Person header -->
-    <div class="rounded-2xl px-4 md:px-6 py-5 mb-4 flex flex-col md:flex-row md:items-center gap-4 justify-between kort">
+    <div class="rounded-2xl px-4 md:px-6 py-5 mb-4 kort">
       <div class="flex items-center gap-4">
         <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-xl shrink-0" style="background-color: #3b2168;">
           {initial}
@@ -136,56 +130,39 @@
           </p>
         </div>
       </div>
-
-      <div class="flex gap-2 shrink-0">
-        <a href="/elev/{cpr}" class="px-4 py-2 text-sm font-medium rounded border transition-colors" style={knapStil(!paaForaeldre)}>
-          Elev
-        </a>
-        <a href="/elev/{cpr}/foraeldremyndighed" class="px-4 py-2 text-sm font-medium rounded border transition-colors" style={knapStil(paaForaeldre)}>
-          Forældremyndighed
-        </a>
-      </div>
     </div>
 
 
-    {#if paaForaeldre}
+    <!-- Stamdata, for every area -->
+    <div class="rounded-2xl px-4 md:px-6 py-5 mb-6 kort">
+      <Elevoplysninger elev={stamdata} />
+    </div>
 
-      {@render children()}
+    <!-- The child's tabs. Each is a route. -->
+    <nav class="flex gap-1 border-b border-dsa-100 mb-5 flex-wrap" aria-label="Elevens faner">
+      {#each faner as f (f.route)}
+        {@const valgt = erAktivFane(f)}
+        <a
+          href={f.href}
+          class="px-4 py-2.5 text-sm font-medium -mb-px border-b-2 transition-colors {valgt
+            ? 'border-dsa-600 text-dsa-800'
+            : 'border-transparent text-gray-500 hover:text-dsa-700'}"
+          aria-current={valgt ? "page" : undefined}
+        >
+          {f.label}
+          {#if f.detalje}
+            <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-dsa-100 text-dsa-800">{f.detalje}</span>
+          {/if}
+          {#if f.antal !== undefined}
+            <span class="ml-1.5 inline-flex items-center justify-center min-w-[1.4rem] h-5 px-1.5 rounded-full text-[11px] font-bold {f.antal > 0 ? 'bg-dsa-100 text-dsa-800' : 'bg-gray-100 text-gray-400'}">
+              {f.antal}
+            </span>
+          {/if}
+        </a>
+      {/each}
+    </nav>
 
-    {:else}
-
-      <!-- Stamdata, for every area -->
-      <div class="rounded-2xl px-4 md:px-6 py-5 mb-6 kort">
-        <Elevoplysninger elev={stamdata} />
-      </div>
-
-      <!-- The child's tabs. Each is a route. -->
-      <nav class="flex gap-1 border-b border-dsa-100 mb-5 flex-wrap" aria-label="Elevens faner">
-        {#each faner as f (f.route)}
-          {@const valgt = erAktivFane(f)}
-          <a
-            href={f.href}
-            class="px-4 py-2.5 text-sm font-medium -mb-px border-b-2 transition-colors {valgt
-              ? 'border-dsa-600 text-dsa-800'
-              : 'border-transparent text-gray-500 hover:text-dsa-700'}"
-            aria-current={valgt ? "page" : undefined}
-          >
-            {f.label}
-            {#if f.detalje}
-              <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-dsa-100 text-dsa-800">{f.detalje}</span>
-            {/if}
-            {#if f.antal !== undefined}
-              <span class="ml-1.5 inline-flex items-center justify-center min-w-[1.4rem] h-5 px-1.5 rounded-full text-[11px] font-bold {f.antal > 0 ? 'bg-dsa-100 text-dsa-800' : 'bg-gray-100 text-gray-400'}">
-                {f.antal}
-              </span>
-            {/if}
-          </a>
-        {/each}
-      </nav>
-
-      {@render children()}
-
-    {/if}
+    {@render children()}
 
   </section>
 </main>
