@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { fly } from "svelte/transition";
+
   import { page } from "$app/stores";
 
   import Elevoplysninger from "$lib/components/Elevoplysninger.svelte";
@@ -21,6 +24,9 @@
    *   Familie og myndighed   /elev/{cpr}/familie-og-myndighed
    *   Tidligere afgørelser   /elev/{cpr}/afgoerelser   closed cases, any area
    *   Sprog og støtte        /elev/{cpr}/sprog-og-stoette
+   *
+   * Scrolled past the child's name, a slim name bar appears under the top
+   * bar (R1), so the caseworker still sees whose case it is.
    *
    * (Until the 2026-11 feedback round these were one tab per area, most of
    * them empty for any given child. A child has one open case at a time, so
@@ -83,10 +89,79 @@
   }
 
   const alder = $derived(alderFraCpr(cpr));
+
+  // The name bar's warning sign says on hover what the alert above the card
+  // says, since that alert scrolls away with the card.
+  const advarsel = $derived(
+    [
+      stamdata.navne_adresse_beskyttelse ? "Barnet har navne- og/eller adressebeskyttelse." : null,
+      fratagne.length > 0
+        ? `${fratagne.map((p) => p.adresseringsnavn ?? formatCpr(p.cpr_foraelder)).join(", ")} må ikke kende barnets adresse.`
+        : null
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
+
+  // The name bar shows once the name row has gone up under the top bar.
+  // Watching for that (rather than listening to every scroll) costs nothing
+  // while the page sits still. The top bar's height comes from app.css, so
+  // the bar appears exactly as the name disappears behind it.
+  let navnelinje: HTMLElement | undefined = $state();
+  let visNavnebar = $state(false);
+
+  onMount(() => {
+    if (!navnelinje) return;
+    const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbjaelke-hoejde")) || 56;
+    const iagttager = new IntersectionObserver(
+      ([e]) => {
+        visNavnebar = !e.isIntersecting && e.boundingClientRect.top < top;
+      },
+      { rootMargin: `-${top}px 0px 0px 0px` }
+    );
+    iagttager.observe(navnelinje);
+    return () => iagttager.disconnect();
+  });
 </script>
 
 
-<main class="flex-1 min-w-0 px-6 md:px-10 py-8">
+<!-- The name bar is 48px high, and anything sticky on the student page
+     (Sagsforløb) hangs below it as well as below the top bar. -->
+<main
+  class="flex-1 min-w-0 px-6 md:px-10 py-8"
+  style="--navnebar-hoejde: 48px; --fast-top: calc(var(--topbjaelke-hoejde) + var(--navnebar-hoejde) + 16px);"
+>
+
+  {#if visNavnebar}
+    <div
+      class="fixed inset-x-0 top-(--topbjaelke-hoejde) z-20 h-(--navnebar-hoejde) bg-white border-b border-[#d3cce2] shadow-sm"
+      transition:fly={{ y: -8, duration: 150 }}
+    >
+      <div class="h-full px-6 md:px-10 flex items-center gap-3 text-sm whitespace-nowrap overflow-hidden">
+        <span class="w-7 h-7 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0" style="background-color: #3b2168;">
+          {initial}
+        </span>
+        <span class="font-bold truncate" style="color: #271347;">{stamdata.adresseringsnavn ?? "—"}</span>
+        <span class="text-gray-500">
+          <span class="font-mono">{formatCpr(cpr)}</span>
+          {#if alder !== null}
+            <span class="mx-1 text-gray-300">·</span>{alder} år
+          {/if}
+        </span>
+        {#if aktivTekst}
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-dsa-100 text-dsa-800">{aktivTekst}</span>
+        {/if}
+        {#if advarsel}
+          <span class="text-red-600 shrink-0 cursor-help" title={advarsel} role="img" aria-label={advarsel}>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+          </span>
+        {/if}
+      </div>
+    </div>
+  {/if}
+
   <section class="w-full">
 
     <ReadOnlyNotice />
@@ -116,7 +191,7 @@
 
     <!-- The child: name on top, stamdata under it, for every area -->
     <div class="rounded-2xl px-4 md:px-6 py-5 mb-6 kort">
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-4" bind:this={navnelinje}>
         <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-xl shrink-0" style="background-color: #3b2168;">
           {initial}
         </div>
