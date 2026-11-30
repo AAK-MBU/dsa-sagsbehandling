@@ -9,6 +9,9 @@
    * them); what only one area uses (ønsket skole, screening, kommende
    * adresse) belongs in that area's tab.
    *
+   * On the student page it renders without its heading, under the child's
+   * name in the same card (R15).
+   *
    * Takes the row as it comes off view_Stamdata, whose column names follow
    * befordringssystemet's, so there is nothing to map and therefore nothing
    * to map wrongly. Missing fields render as "—".
