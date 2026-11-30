@@ -124,7 +124,7 @@
   class="w-full sticky top-0 z-30"
   style="background: linear-gradient(90deg, #271347, #3b2168); box-shadow: 0 2px 6px rgba(39,19,71,0.25);"
 >
-  <div class="flex items-center px-4 md:px-6 h-14">
+  <div class="flex items-center px-4 md:px-6 h-(--topbjaelke-hoejde)">
 
     <!-- DSA logo → forside -->
     <!-- DSA: the mark is built like befordringssystemet's bus — a white line
