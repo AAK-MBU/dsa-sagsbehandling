@@ -1,0 +1,64 @@
+# Runs the tests on every pull request and on every push to develop/main.
+#
+#   backend   uv run pytest        (backend/tests, no database)
+#   frontend  npm run check, npm run test   (svelte-check and Vitest)
+#
+# Nothing blocks a merge on GitHub's side (no branch protection): a red
+# cross on the pull request means do not merge yet.
+#
+# Tests that need SQL Server (the status procedures and views) are not here
+# yet; they are step 2 of R9.
+
+name: Tests
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      # Python comes from backend/.python-version (3.13, as the Docker image).
+      - uses: astral-sh/setup-uv@v6
+
+      - name: pytest
+        run: uv run --frozen pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 22, as the Docker image.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: svelte-check
+        run: npm run check
+
+      - name: Vitest
+        run: npm run test
