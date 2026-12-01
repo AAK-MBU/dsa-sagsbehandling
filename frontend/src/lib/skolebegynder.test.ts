@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  aarFraQuery,
+  brydResultat,
+  dato,
+  erScreenet,
+  faneFraQuery,
+  iFane,
+  jaNej,
+  kommendeSkoleaar,
+  percentil,
+  skoleaarTekst,
+  tidspunkt,
+  type SkolebegynderRow,
+} from "./skolebegynder";
+
+const row = (over: Partial<SkolebegynderRow>) =>
+  ({ status_tekst: "Tid booket", samlet_resultat: null, puf_screeningsresultat: null, ...over }) as SkolebegynderRow;
+
+describe("iFane", () => {
+  it("Overblik holds every screened child, closed ones included", () => {
+    for (const status of ["Screening afviklet", "Skoleplaceret", "Afsluttet"]) {
+      expect(iFane(row({ status_tekst: status }), "overblik")).toBe(true);
+    }
+    expect(iFane(row({ status_tekst: "Tid booket" }), "overblik")).toBe(false);
+  });
+
+  it("Ikke screenet holds children on the list, with or without a booking", () => {
+    expect(iFane(row({ status_tekst: "Potentiel skolestarter" }), "ikke-screenet")).toBe(true);
+    expect(iFane(row({ status_tekst: "Tid booket" }), "ikke-screenet")).toBe(true);
+    expect(iFane(row({ status_tekst: "Screening afviklet" }), "ikke-screenet")).toBe(false);
+  });
+
+  it("Nærmere afklaring holds open cases SX could not decide that PUF has not assessed yet", () => {
+    const afklaring = { status_tekst: "Screening afviklet", samlet_resultat: "Nærmere afklaring" };
+    expect(iFane(row(afklaring), "naermere-afklaring")).toBe(true);
+    expect(iFane(row({ ...afklaring, puf_screeningsresultat: "Sprogstøttebehov" }), "naermere-afklaring")).toBe(false);
+    expect(iFane(row({ ...afklaring, status_tekst: "Afsluttet" }), "naermere-afklaring")).toBe(false);
+    expect(iFane(row({ status_tekst: "Screening afviklet", samlet_resultat: "Alderssvarende dansk" }), "naermere-afklaring")).toBe(false);
+  });
+
+  it("Ændringer is not a case list", () => {
+    expect(iFane(row({ status_tekst: "Afsluttet" }), "aendringer")).toBe(false);
+  });
+});
+
+describe("query parsing", () => {
+  it("falls back to Overblik for an unknown tab", () => {
+    expect(faneFraQuery("ikke-screenet")).toBe("ikke-screenet");
+    expect(faneFraQuery("noget")).toBe("overblik");
+    expect(faneFraQuery(null)).toBe("overblik");
+  });
+
+  it("accepts only a plausible whole year", () => {
+    expect(aarFraQuery("2027")).toBe(2027);
+    expect(aarFraQuery("27")).toBeNull();
+    expect(aarFraQuery("2027.5")).toBeNull();
+    expect(aarFraQuery("abc")).toBeNull();
+    expect(aarFraQuery(null)).toBeNull();
+  });
+});
+
+describe("school year", () => {
+  it("is this year's August before August, next year's from August on", () => {
+    expect(kommendeSkoleaar(new Date(2026, 6, 31))).toBe(2026); // 31 July
+    expect(kommendeSkoleaar(new Date(2026, 7, 1))).toBe(2027); // 1 August
+  });
+
+  it("is shown as a school year", () => {
+    expect(skoleaarTekst(2027)).toBe("2027/2028");
+  });
+});
+
+describe("display helpers", () => {
+  it("erScreenet: a real SX result, not missing and not Ej sprogscreenet", () => {
+    expect(erScreenet({ samlet_resultat: "Alderssvarende dansk" })).toBe(true);
+    expect(erScreenet({ samlet_resultat: "Ej sprogscreenet" })).toBe(false);
+    expect(erScreenet({ samlet_resultat: null })).toBe(false);
+  });
+
+  it("brydResultat adds soft hyphens without changing the visible text", () => {
+    const brudt = brydResultat("Sprogstøttebehov");
+    expect(brudt).toContain("­");
+    expect(brudt.replaceAll("­", "")).toBe("Sprogstøttebehov");
+    expect(brydResultat("Alderssvarende dansk").replaceAll("­", "")).toBe("Alderssvarende dansk");
+  });
+
+  it("percentil: one decimal with a decimal comma", () => {
+    expect(percentil(1.23)).toBe("1,2");
+    expect(percentil(15)).toBe("15,0");
+    expect(percentil(null)).toBe("—");
+  });
+
+  it("jaNej", () => {
+    expect(jaNej(true)).toBe("Ja");
+    expect(jaNej(false)).toBe("Nej");
+    expect(jaNej(null)).toBe("—");
+  });
+
+  it("dato and tidspunkt", () => {
+    expect(dato("2026-10-02")).toBe("02-10-2026");
+    expect(dato("2026-10-02T13:45:00")).toBe("02-10-2026");
+    expect(dato(null)).toBe("—");
+    expect(tidspunkt("2026-10-02T13:45:00")).toBe("02-10-2026 13:45");
+    expect(tidspunkt(null)).toBe("—");
+  });
+});
