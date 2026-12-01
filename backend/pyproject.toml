@@ -43,3 +43,13 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["app*"]
+
+[tool.pytest.ini_options]
+# uv run pytest: the tests in tests/, which need no database.
+testpaths = ["tests"]
+filterwarnings = [
+    # anyio's pytest plugin (installed with FastAPI) still imports a name
+    # pytest 9 has renamed. Not ours to fix, and no test here uses it.
+    "ignore:_pytest.python.CallSpec2 has been renamed:DeprecationWarning",
+    "ignore:_pytest.python.CallSpec2 has been renamed",
+]
