@@ -105,6 +105,42 @@
   // columns are wider than the screen.
   export let stickyFirstColumn = false;
 
+  // DSA (R16): keep the header and the filter row in view while the rows
+  // scroll, as "freeze rows" in Excel. A header cannot stick to the window
+  // from inside a box that scrolls sideways (that box becomes the one it
+  // sticks to), so the table gets its own vertical scroll instead. The box is
+  // at most as tall as the window under the top bar (--fast-top), minus
+  // whatever the page has below it (pagination, margins, a save bar), so that
+  // scrolled to the bottom of the page the grid fills the screen with the
+  // header just under the top bar. Never below 15rem, for a small window.
+  export let stickyheader = false;
+
+  let skrollboks: HTMLDivElement | null = null;
+  // Pixels of page below the box. 88 (pagination + the page's bottom margin)
+  // until it is measured in the browser.
+  let undertabel = 88;
+
+  function maalundertabel() {
+    if (!skrollboks) return;
+    const bund = skrollboks.getBoundingClientRect().bottom + window.scrollY;
+    undertabel = Math.max(0, Math.round(document.documentElement.scrollHeight - bund));
+  }
+
+  // Measured again whenever the page changes height (a message or the save
+  // bar appearing). The box's own height cancels out of the sum, so setting
+  // it does not set off another measurement.
+  onMount(() => {
+    if (!stickyheader) return;
+    maalundertabel();
+    const observer = new ResizeObserver(maalundertabel);
+    observer.observe(document.body);
+    window.addEventListener("resize", maalundertabel);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", maalundertabel);
+    };
+  });
+
   // Full class strings, so Tailwind sees them.
   $: tekstKlasse = compact ? "text-[13px] 2xl:text-sm" : "text-sm";
   $: thPad = compact ? "px-2.5 py-2.5 2xl:px-4 2xl:py-3" : "px-4 py-3";
@@ -401,7 +437,7 @@
 {/snippet}
 
 
-<div class="w-full overflow-x-auto">
+<div class={stickyheader ? "w-full" : "w-full overflow-x-auto"}>
 
   {#if filterable && hasActiveFilters}
     <div class="flex items-center justify-between px-3 py-1.5 mb-2 rounded-md bg-sky-50 border border-sky-100 text-xs text-sky-700">
@@ -412,9 +448,21 @@
     </div>
   {/if}
 
+  <!-- With stickyheader the table scrolls in its own box (both ways); without
+       it the box is `contents` and the outer div scrolls sideways as before. -->
+  <div
+    bind:this={skrollboks}
+    class={stickyheader ? "overflow-auto" : "contents"}
+    style={stickyheader ? `max-height: max(15rem, calc(100dvh - var(--fast-top) - ${undertabel}px));` : ""}
+  >
+
   <table class={`w-full ${tekstKlasse} text-gray-700 border-collapse`}>
 
-    <thead>
+    <!-- Sticky as a whole, so the filter row follows the header without
+         knowing its height. A collapsed border does not travel with a sticky
+         row, so the line under the filters is a shadow. z-20: above the
+         sticky first-column cells (z-10), below the top bar (z-30). -->
+    <thead class={stickyheader ? "sticky top-0 z-20 shadow-[0_1px_0_#d1d5db]" : ""}>
 
       <!-- Column headers -->
       <!-- DSA: header colour from the DSA palette (befordringssystemet: #032A42). -->
@@ -768,6 +816,8 @@
     </tbody>
 
   </table>
+
+  </div>
 
   {#if paginated}
   <div class="flex items-center justify-between px-3 py-2 text-xs text-gray-600 bg-gray-50 border-t border-gray-200">

@@ -155,6 +155,7 @@
       getRowId={(row) => row.skoleskifter_id}
       compact
       stickyFirstColumn
+      stickyheader
       storagekey={filterkey}
       bind:filteredCount
       emptyMessage="Ingen sager i denne fane"
