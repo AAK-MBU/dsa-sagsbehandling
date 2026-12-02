@@ -11,6 +11,7 @@ import {
   kommendeSkoleaar,
   percentil,
   skoleaarTekst,
+  sorterfane,
   tidspunkt,
   type SkolebegynderRow,
 } from "./skolebegynder";
@@ -42,6 +43,42 @@ describe("iFane", () => {
 
   it("Ændringer is not a case list", () => {
     expect(iFane(row({ status_tekst: "Afsluttet" }), "aendringer")).toBe(false);
+  });
+});
+
+describe("sorterfane", () => {
+  const sag = (navn: string, status_tekst: string, screeningsdato: string | null = null) =>
+    ({ navn, status_tekst, screeningsdato }) as unknown as SkolebegynderRow;
+  const navne = (rows: SkolebegynderRow[]) => rows.map((r) => r.navn);
+
+  it("puts closed cases last and otherwise keeps the order", () => {
+    const rows = [
+      sag("A", "Afsluttet"),
+      sag("B", "Screening afviklet"),
+      sag("C", "Afsluttet"),
+      sag("D", "Skoleplaceret"),
+    ];
+    expect(navne(sorterfane(rows, "overblik"))).toEqual(["B", "D", "A", "C"]);
+  });
+
+  it("does not change the list it is given", () => {
+    const rows = [sag("A", "Afsluttet"), sag("B", "Screening afviklet")];
+    sorterfane(rows, "overblik");
+    expect(navne(rows)).toEqual(["A", "B"]);
+  });
+
+  it("puts the newest screening first on Nærmere afklaring, undated last", () => {
+    const rows = [
+      sag("A", "Screening afviklet", "2027-01-10"),
+      sag("B", "Screening afviklet", null),
+      sag("C", "Screening afviklet", "2027-02-03"),
+    ];
+    expect(navne(sorterfane(rows, "naermere-afklaring"))).toEqual(["C", "A", "B"]);
+  });
+
+  it("sorts by date on Nærmere afklaring only", () => {
+    const rows = [sag("A", "Screening afviklet", "2027-01-10"), sag("B", "Screening afviklet", "2027-02-03")];
+    expect(navne(sorterfane(rows, "overblik"))).toEqual(["A", "B"]);
   });
 });
 
