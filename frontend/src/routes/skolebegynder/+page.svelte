@@ -21,8 +21,8 @@
     jaNej,
     kommendeSkoleaar,
     percentil,
-    PUF_RESULTATER,
     skoleaarTekst,
+    skolebegyndervurderinger,
     sorterfane,
     tidspunkt,
     type AendringRow,
@@ -66,12 +66,9 @@
   // Closed cases at the bottom; see sorterfane.
   $: faneSager = fane === "aendringer" ? [] : sorterfane(aarSager.filter((s) => iFane(s, fane)), fane);
 
-  $: antal = {
-    overblik: aarSager.filter((s) => iFane(s, "overblik")).length,
-    "naermere-afklaring": aarSager.filter((s) => iFane(s, "naermere-afklaring")).length,
-    "ikke-screenet": aarSager.filter((s) => iFane(s, "ikke-screenet")).length,
-    aendringer: aarAendringer.length
-  } as Record<Fane, number>;
+  $: antal = Object.fromEntries(
+    FANER.map((f) => [f.id, f.id === "aendringer" ? aarAendringer.length : aarSager.filter((s) => iFane(s, f.id)).length])
+  ) as Record<Fane, number>;
 
 
   // -----------------------------
@@ -167,7 +164,7 @@
       filterType: "select",
       multiSelect: true,
       editable: true,
-      selectOptions: PUF_RESULTATER.map((r) => ({ value: r, label: r })),
+      selectOptions: skolebegyndervurderinger.map((r) => ({ value: r, label: r })),
       render: (row: SkolebegynderRow) => ombryd(brydResultat(esc(row.puf_screeningsresultat)))
     },
     { key: "dagtilbud", label: "Indmeldt dagtilbud", filterType: "text", render: (row: SkolebegynderRow) => esc(row.dagtilbud) },
@@ -293,7 +290,9 @@
   // Bemærkning, Tilflyttet DK), plus when the child was screened — the tab is
   // sorted by it — the school the case is about, and the Afklaring note, which
   // belongs to exactly this step. CPR sits under the name. Ikke screenet shows
-  // the booked screening time. Each list is in the order the grid shows it
+  // the booked screening time. Henviste elever (R22) shows what the referral
+  // and the befordring need, not the type (it is the same on every row).
+  // Basisundervisning (R7) is Overblik plus mother tongue and arrival in DK. Each list is in the order the grid shows it
   // (R19: the chooser can change the order, and "Standard" restores this).
   const OVERBLIK_KOLONNER = [
     "navn", "status_tekst", "screeningsdato", "samlet_resultat", "puf_screeningsresultat",
@@ -306,6 +305,11 @@
       "navn", "screeningsdato", "puf_screeningsresultat", "distriktsskole", "afklaring", "bemaerkning",
       "tilflyttet_dk_dato"
     ],
+    "henviste-elever": [
+      "navn", "status_tekst", "distriktsskole", "oensket_skole", "skoletilbud_matrikel_id",
+      "skoleplaceringsaarsag_id", "krav_paa_befordring", "gaaafstand_skoletilbud_km"
+    ],
+    basisundervisning: [...OVERBLIK_KOLONNER, "modersmaal", "tilflyttet_dk_dato"],
     "ikke-screenet": [
       "navn", "status_tekst", "screening_booket_tidspunkt", "dagtilbud", "distriktsskole", "bemaerkning",
       "tilflyttet_dk_dato", "ppr_status"

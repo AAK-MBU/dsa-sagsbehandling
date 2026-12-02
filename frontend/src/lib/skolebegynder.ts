@@ -155,16 +155,25 @@ export type SkolebegynderFelter = {
 // Tabs
 // -----------------------------
 
-export type Fane = "overblik" | "naermere-afklaring" | "ikke-screenet" | "aendringer";
+export type Fane =
+  | "overblik"
+  | "naermere-afklaring"
+  | "henviste-elever"
+  | "basisundervisning"
+  | "ikke-screenet"
+  | "aendringer";
 
 // Ordered by how much the caseworker has to DO in each, not by process step:
 // Overblik (the decision) -> Nærmere afklaring (waiting on PUF — the work
-// queue) -> Ændringer (a decision may need reviewing) -> Ikke screenet
-// (mostly waiting on the screening in SX). The skolebegynder sketch also puts
+// queue) -> Henviste elever (befordring to settle, R22) -> Basisundervisning
+// (R7) -> Ændringer (a decision may need reviewing) -> Ikke screenet (mostly
+// waiting on the screening in SX). The skolebegynder sketch also puts
 // Ændringer next to Overblik and Ikke screenet last.
 export const FANER: { id: Fane; label: string }[] = [
   { id: "overblik", label: "Overblik" },
   { id: "naermere-afklaring", label: "Nærmere afklaring" },
+  { id: "henviste-elever", label: "Henviste elever" },
+  { id: "basisundervisning", label: "Basisundervisning" },
   { id: "aendringer", label: "Ændringer" },
   { id: "ikke-screenet", label: "Ikke screenet" }
 ];
@@ -182,12 +191,26 @@ const IKKE_SCREENET_STATUSSER = new Set(["Potentiel skolestarter", "Tid booket"]
 export const NAERMERE_AFKLARING = "Nærmere afklaring";
 
 /**
+ * The result for a child with no Danish (SAS's rule 1, "intet dansk"), from
+ * SAS in samlet_resultat or set by PUF as Samlet vurdering. Spelled as SAS
+ * writes it.
+ */
+export const basisundervisning = "Basisundervisning i dansk";
+
+/** The skoletilbudstype of a child referred to a school other than the district's. */
+export const henvist = "Henvist til anden skole end distriktsskolen";
+
+/**
  * Which cases a tab shows. Ændringer is a different list (changes, not
  * cases) and is not filtered here.
  *
  * Nærmere afklaring follows the skolebegynder sketch: SX said "Nærmere
  * afklaring" and Samlet vurdering is not filled in yet. Filling it in moves the
  * case to Overblik only ("Alle screenet"). A closed case is done either way.
+ *
+ * Henviste elever (R22) and Basisundervisning (R7) are complete lists,
+ * closed cases included (at the bottom, see sorterfane). Basisundervisning
+ * takes the result from SAS or PUF's Samlet vurdering, whichever says it.
  */
 export function iFane(row: SkolebegynderRow, fane: Fane): boolean {
   switch (fane) {
@@ -199,6 +222,10 @@ export function iFane(row: SkolebegynderRow, fane: Fane): boolean {
         !row.puf_screeningsresultat &&
         row.status_tekst !== "Afsluttet"
       );
+    case "henviste-elever":
+      return row.skoletilbudstype_tekst === henvist;
+    case "basisundervisning":
+      return row.samlet_resultat === basisundervisning || row.puf_screeningsresultat === basisundervisning;
     case "ikke-screenet":
       return IKKE_SCREENET_STATUSSER.has(row.status_tekst);
     default:
@@ -265,10 +292,17 @@ export const EJ_SPROGSCREENET = "Ej sprogscreenet";
 
 /**
  * PUF's assessment after a screening: one of these two, nothing else. Used
- * for Samlet vurdering here and for a skoleskift's samlet_resultat. Keep in step
- * with PufResultat in the backend schemas.
+ * for a skoleskift's samlet_resultat. Keep in step with PufResultat in the
+ * backend schemas.
  */
 export const PUF_RESULTATER = ["Alderssvarende dansk", "Sprogstøttebehov"] as const;
+
+/**
+ * A skolebegynder's Samlet vurdering: PUF's two, plus Basisundervisning i
+ * dansk (R7). Not for skoleskiftere, whose results wait on R10. Keep in step
+ * with SkolebegynderPufResultat in the backend schemas.
+ */
+export const skolebegyndervurderinger = [...PUF_RESULTATER, basisundervisning] as const;
 
 /** True when SX has a real screening result for the case. */
 export function erScreenet(row: { samlet_resultat: string | null }): boolean {
@@ -284,7 +318,8 @@ export function erScreenet(row: { samlet_resultat: string | null }): boolean {
  */
 const DELESTEDER: [RegExp, string][] = [
   [/([Ss])progstøttebehov/g, "$1prog\u00ADstøtte\u00ADbehov"],
-  [/Alderssvarende/g, "Alders\u00ADsvarende"]
+  [/Alderssvarende/g, "Alders\u00ADsvarende"],
+  [/Basisundervisning/g, "Basis\u00ADunder\u00ADvisning"]
 ];
 
 export function brydResultat(tekst: string): string {

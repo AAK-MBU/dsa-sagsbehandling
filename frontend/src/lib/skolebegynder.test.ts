@@ -41,6 +41,22 @@ describe("iFane", () => {
     expect(iFane(row({ status_tekst: "Screening afviklet", samlet_resultat: "Alderssvarende dansk" }), "naermere-afklaring")).toBe(false);
   });
 
+  it("Henviste elever holds every referred child, closed ones included", () => {
+    const henvist = { skoletilbudstype_tekst: "Henvist til anden skole end distriktsskolen" };
+    expect(iFane(row({ ...henvist, status_tekst: "Skoleplaceret" }), "henviste-elever")).toBe(true);
+    expect(iFane(row({ ...henvist, status_tekst: "Afsluttet" }), "henviste-elever")).toBe(true);
+    expect(iFane(row({ status_tekst: "Skoleplaceret", skoletilbudstype_tekst: "Optaget på distriktsskolen" }), "henviste-elever")).toBe(false);
+    expect(iFane(row({ status_tekst: "Screening afviklet" }), "henviste-elever")).toBe(false);
+  });
+
+  it("Basisundervisning takes the result from SAS or from PUF, closed ones included", () => {
+    const basis = "Basisundervisning i dansk";
+    expect(iFane(row({ status_tekst: "Screening afviklet", samlet_resultat: basis }), "basisundervisning")).toBe(true);
+    expect(iFane(row({ status_tekst: "Screening afviklet", samlet_resultat: "Nærmere afklaring", puf_screeningsresultat: basis }), "basisundervisning")).toBe(true);
+    expect(iFane(row({ status_tekst: "Afsluttet", samlet_resultat: basis }), "basisundervisning")).toBe(true);
+    expect(iFane(row({ status_tekst: "Screening afviklet", samlet_resultat: "Sprogstøttebehov" }), "basisundervisning")).toBe(false);
+  });
+
   it("Ændringer is not a case list", () => {
     expect(iFane(row({ status_tekst: "Afsluttet" }), "aendringer")).toBe(false);
   });
@@ -85,6 +101,8 @@ describe("sorterfane", () => {
 describe("query parsing", () => {
   it("falls back to Overblik for an unknown tab", () => {
     expect(faneFraQuery("ikke-screenet")).toBe("ikke-screenet");
+    expect(faneFraQuery("henviste-elever")).toBe("henviste-elever");
+    expect(faneFraQuery("basisundervisning")).toBe("basisundervisning");
     expect(faneFraQuery("noget")).toBe("overblik");
     expect(faneFraQuery(null)).toBe("overblik");
   });
@@ -121,6 +139,9 @@ describe("display helpers", () => {
     expect(brudt).toContain("­");
     expect(brudt.replaceAll("­", "")).toBe("Sprogstøttebehov");
     expect(brydResultat("Alderssvarende dansk").replaceAll("­", "")).toBe("Alderssvarende dansk");
+    const basis = brydResultat("Basisundervisning i dansk");
+    expect(basis).toContain("­");
+    expect(basis.replaceAll("­", "")).toBe("Basisundervisning i dansk");
   });
 
   it("percentil: one decimal with a decimal comma", () => {
