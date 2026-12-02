@@ -9,6 +9,7 @@
   import { backendFetch } from "$lib/client/backendFetch";
   import { sagHref } from "$lib/elevsag";
   import { esc } from "$lib/html";
+  import { flytkolonne, kanflytte, ordnet, skiftkolonne } from "$lib/kolonnevaelger";
   import {
     FANER,
     aarFraQuery,
@@ -22,6 +23,7 @@
     percentil,
     PUF_RESULTATER,
     skoleaarTekst,
+    sorterfane,
     tidspunkt,
     type AendringRow,
     type Fane,
@@ -61,15 +63,8 @@
 
   $: aarSager = sager.filter((s) => s.skoleaar === aar);
   $: aarAendringer = aendringer.filter((a) => a.skoleaar === aar);
-  $: faneSager = fane === "aendringer" ? [] : sorterFane(aarSager.filter((s) => iFane(s, fane)), fane);
-
-  // The sketch: on Nærmere afklaring the newest screening results go on top —
-  // results keep arriving from week 2 to week 6. ISO dates sort as text; no
-  // date sorts last. Other tabs keep the API's order.
-  function sorterFane(rows: SkolebegynderRow[], f: Fane): SkolebegynderRow[] {
-    if (f !== "naermere-afklaring") return rows;
-    return [...rows].sort((a, b) => (b.screeningsdato ?? "").localeCompare(a.screeningsdato ?? ""));
-  }
+  // Closed cases at the bottom; see sorterfane.
+  $: faneSager = fane === "aendringer" ? [] : sorterfane(aarSager.filter((s) => iFane(s, fane)), fane);
 
   $: antal = {
     overblik: aarSager.filter((s) => iFane(s, "overblik")).length,
@@ -298,7 +293,8 @@
   // Bemærkning, Tilflyttet DK), plus when the child was screened — the tab is
   // sorted by it — the school the case is about, and the Afklaring note, which
   // belongs to exactly this step. CPR sits under the name. Ikke screenet shows
-  // the booked screening time.
+  // the booked screening time. Each list is in the order the grid shows it
+  // (R19: the chooser can change the order, and "Standard" restores this).
   const OVERBLIK_KOLONNER = [
     "navn", "status_tekst", "screeningsdato", "samlet_resultat", "puf_screeningsresultat",
     "distriktsskole", "oensket_skole", "skoletilbud_matrikel_id", "skoletilbudstype_id"
@@ -307,14 +303,18 @@
   const STANDARD_KOLONNER: Record<Exclude<Fane, "aendringer">, string[]> = {
     overblik: OVERBLIK_KOLONNER,
     "naermere-afklaring": [
-      "navn", "screeningsdato", "puf_screeningsresultat", "afklaring", "bemaerkning",
-      "distriktsskole", "tilflyttet_dk_dato"
+      "navn", "screeningsdato", "puf_screeningsresultat", "distriktsskole", "afklaring", "bemaerkning",
+      "tilflyttet_dk_dato"
     ],
     "ikke-screenet": [
-      "navn", "status_tekst", "screening_booket_tidspunkt", "distriktsskole", "dagtilbud", "ppr_status",
-      "tilflyttet_dk_dato", "bemaerkning"
+      "navn", "status_tekst", "screening_booket_tidspunkt", "dagtilbud", "distriktsskole", "bemaerkning",
+      "tilflyttet_dk_dato", "ppr_status"
     ]
   };
+
+  // Navn stays first: it is the column that stays in view when the grid
+  // scrolls sideways.
+  const fastekolonner = ["navn"];
 
   // Bumped whenever a default changes, so choices saved against the old
   // default do not hide the new one. v2: Overblik 16 -> 9 columns.
@@ -322,8 +322,11 @@
   // tab "naermere-afklaring" became "screening-afviklet". v5: Screening
   // afviklet gets Overblik's columns. v6: CPR under the name, not a column
   // of its own (13" laptops). v7: Screening afviklet tab replaced by
-  // Nærmere afklaring, with the sketch's columns.
-  const KOLONNE_NOEGLE = "dsa.skolebegynder.kolonner.v7";
+  // Nærmere afklaring, with the sketch's columns. v8: the stored order is the
+  // order shown (R19). Until v7 the grid always showed the page's own order,
+  // so a v7 choice is carried over in that order.
+  const KOLONNE_NOEGLE = "dsa.skolebegynder.kolonner.v8";
+  const kolonnenoeglev7 = "dsa.skolebegynder.kolonner.v7";
 
   let synlige: Record<string, string[]> = { ...STANDARD_KOLONNER };
   let visKolonnevaelger = false;
@@ -335,7 +338,21 @@
   onMount(() => {
     try {
       const gemt = JSON.parse(localStorage.getItem(KOLONNE_NOEGLE) ?? "null");
-      if (gemt && typeof gemt === "object") synlige = { ...synlige, ...gemt };
+      if (gemt && typeof gemt === "object") {
+        synlige = { ...synlige, ...gemt };
+        return;
+      }
+      const gammel = JSON.parse(localStorage.getItem(kolonnenoeglev7) ?? "null");
+      if (gammel && typeof gammel === "object") {
+        const noegler = alleKolonner.map((k) => k.key);
+        const overfoert = Object.fromEntries(
+          Object.entries(gammel)
+            .filter(([, liste]) => Array.isArray(liste))
+            .map(([f, liste]) => [f, ordnet(liste as string[], noegler)])
+        );
+        synlige = { ...synlige, ...overfoert };
+        gemKolonner();
+      }
     } catch {
       // ignore
     }
@@ -351,11 +368,15 @@
 
   function toggleKolonne(key: string) {
     if (fane === "aendringer") return;
-    const nu = new Set(synlige[fane] ?? STANDARD_KOLONNER[fane]);
-    if (nu.has(key)) nu.delete(key);
-    else nu.add(key);
-    // Keep the chosen columns in the order alleKolonner defines.
-    synlige = { ...synlige, [fane]: alleKolonner.map((k) => k.key).filter((k) => nu.has(k)) };
+    const nu = synlige[fane] ?? STANDARD_KOLONNER[fane];
+    synlige = { ...synlige, [fane]: skiftkolonne(nu, key, alleKolonner.map((k) => k.key)) };
+    gemKolonner();
+  }
+
+  function flytkolonnen(key: string, retning: -1 | 1) {
+    if (fane === "aendringer") return;
+    const nu = synlige[fane] ?? STANDARD_KOLONNER[fane];
+    synlige = { ...synlige, [fane]: flytkolonne(nu, key, retning, fastekolonner) };
     gemKolonner();
   }
 
@@ -365,8 +386,14 @@
     gemKolonner();
   }
 
-  $: synligeNoegler = new Set(fane === "aendringer" ? [] : (synlige[fane] ?? STANDARD_KOLONNER[fane]));
-  $: kolonner = alleKolonner.filter((k) => synligeNoegler.has(k.key));
+  // The tab's shown columns, in the order chosen; keys of columns that no
+  // longer exist are skipped.
+  $: valgteliste = fane === "aendringer" ? [] : (synlige[fane] ?? STANDARD_KOLONNER[fane]);
+  $: synligeNoegler = new Set(valgteliste);
+  $: kolonner = valgteliste
+    .map((key) => alleKolonner.find((k) => k.key === key))
+    .filter((k): k is (typeof alleKolonner)[number] => k !== undefined);
+  $: skjulte = alleKolonner.filter((k) => !synligeNoegler.has(k.key));
 
 
   // -----------------------------
@@ -769,6 +796,7 @@
           getRowId={(row) => row.aendring_id}
           compact
           stickyFirstColumn
+          stickyheader
           storagekey={filterkey}
           bind:filteredCount={aendringerFiltreret}
           emptyMessage="Ingen uhåndterede ændringer"
@@ -796,17 +824,59 @@
           </button>
 
           {#if visKolonnevaelger}
-            <div class="absolute right-0 z-40 mt-2 w-72 max-h-96 overflow-auto bg-white border border-gray-200 rounded-lg shadow-lg p-3">
+            <!-- Shown columns first, in the grid's order, each with arrows to
+                 move it (R19); then the hidden ones, in the page's order. -->
+            <div class="absolute right-0 z-40 mt-2 w-80 max-h-[28rem] overflow-auto bg-white border border-gray-200 rounded-lg shadow-lg p-3">
               <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">Vis kolonner</span>
+                <span class="text-xs font-semibold text-gray-600 uppercase tracking-wider">Viste kolonner</span>
                 <button type="button" class="text-xs text-dsa-700 hover:underline" on:click={nulstilKolonner}>Standard</button>
               </div>
-              {#each alleKolonner as k}
-                <label class="flex items-center gap-2 py-1 text-sm cursor-pointer">
-                  <input type="checkbox" checked={synligeNoegler.has(k.key)} on:change={() => toggleKolonne(k.key)} />
-                  {k.label}
-                </label>
+              {#each kolonner as k (k.key)}
+                <div class="flex items-center gap-2 py-0.5 text-sm">
+                  <label class="flex items-center gap-2 py-0.5 flex-1 min-w-0 cursor-pointer">
+                    <input type="checkbox" checked on:change={() => toggleKolonne(k.key)} />
+                    <span class="truncate">{k.label}</span>
+                  </label>
+                  {#if fastekolonner.includes(k.key)}
+                    <span class="text-[11px] text-gray-400 pr-1" title="Navn står altid først, fordi den bliver stående, når tabellen scrolles til siden">Står først</span>
+                  {:else}
+                    <button
+                      type="button"
+                      class="w-6 h-6 inline-flex items-center justify-center rounded text-gray-500 hover:bg-dsa-50 hover:text-dsa-800 disabled:opacity-25 disabled:hover:bg-transparent"
+                      title="Flyt til venstre i tabellen"
+                      aria-label={`Flyt ${k.label} til venstre`}
+                      disabled={!kanflytte(valgteliste, k.key, -1, fastekolonner)}
+                      on:click={() => flytkolonnen(k.key, -1)}
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="w-6 h-6 inline-flex items-center justify-center rounded text-gray-500 hover:bg-dsa-50 hover:text-dsa-800 disabled:opacity-25 disabled:hover:bg-transparent"
+                      title="Flyt til højre i tabellen"
+                      aria-label={`Flyt ${k.label} til højre`}
+                      disabled={!kanflytte(valgteliste, k.key, 1, fastekolonner)}
+                      on:click={() => flytkolonnen(k.key, 1)}
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                  {/if}
+                </div>
               {/each}
+
+              {#if skjulte.length > 0}
+                <div class="mt-3 mb-1 pt-2 border-t border-gray-100 text-xs font-semibold text-gray-600 uppercase tracking-wider">Skjulte kolonner</div>
+                {#each skjulte as k (k.key)}
+                  <label class="flex items-center gap-2 py-1 text-sm cursor-pointer">
+                    <input type="checkbox" checked={false} on:change={() => toggleKolonne(k.key)} />
+                    {k.label}
+                  </label>
+                {/each}
+              {/if}
             </div>
           {/if}
         </div>
@@ -889,6 +959,7 @@
           bind:selectedIds={valgte}
           compact
           stickyFirstColumn
+          stickyheader
           storagekey={filterkey}
           alwaysEditable={kanRedigere}
           drafts={kladder}

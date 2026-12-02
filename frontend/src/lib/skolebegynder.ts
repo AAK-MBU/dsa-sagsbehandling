@@ -206,6 +206,26 @@ export function iFane(row: SkolebegynderRow, fane: Fane): boolean {
   }
 }
 
+/**
+ * A tab's cases in the order the grid and the export show them (R17): closed
+ * cases at the bottom — they need nothing done — and every other case in the
+ * order it came in. On Nærmere afklaring the newest screening results go on
+ * top, as the sketch asks: results keep arriving from week 2 to week 6. ISO
+ * dates sort as text; no date sorts last. The sort is stable, so cases that
+ * compare equal keep the API's order.
+ */
+export function sorterfane<T extends Pick<SkolebegynderRow, "status_tekst" | "screeningsdato">>(
+  rows: T[],
+  fane: Fane
+): T[] {
+  const afsluttet = (row: T) => (row.status_tekst === "Afsluttet" ? 1 : 0);
+  return [...rows].sort(
+    (a, b) =>
+      afsluttet(a) - afsluttet(b) ||
+      (fane === "naermere-afklaring" ? (b.screeningsdato ?? "").localeCompare(a.screeningsdato ?? "") : 0)
+  );
+}
+
 /** Parse ?fane=…, falling back to Overblik. */
 export function faneFraQuery(value: string | null): Fane {
   return FANER.some((f) => f.id === value) ? (value as Fane) : "overblik";

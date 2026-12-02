@@ -8,6 +8,7 @@ import {
   kommendeSkoleaar,
   percentil,
   skoleaarTekst,
+  sorterfane,
   type SkolebegynderRow
 } from "$lib/skolebegynder";
 
@@ -84,7 +85,8 @@ export const GET: RequestHandler = async (event) => {
   const fane = faneFraQuery(event.url.searchParams.get("fane"));
   const aar = aarFraQuery(event.url.searchParams.get("aar")) ?? kommendeSkoleaar();
 
-  const udvalgte = rows.filter((row) => row.skoleaar === aar && iFane(row, fane));
+  // In the tab's order (closed cases last), so the file matches the grid.
+  const udvalgte = sorterfane(rows.filter((row) => row.skoleaar === aar && iFane(row, fane)), fane);
 
   return csvResponse(
     udvalgte as unknown as Record<string, unknown>[],
