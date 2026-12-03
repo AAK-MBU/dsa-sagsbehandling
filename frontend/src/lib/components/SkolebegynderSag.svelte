@@ -15,7 +15,7 @@
     fejltekst,
     jaNej,
     percentil,
-    PUF_RESULTATER,
+    skolebegyndervurderinger,
     skoleaarTekst,
     tidspunkt,
     type AendringRow,
@@ -454,7 +454,7 @@
           {#if redigerer}
             <select class={input} bind:value={form.puf_screeningsresultat}>
               <option value="">— Vælg —</option>
-              {#each PUF_RESULTATER as r}<option value={r}>{r}</option>{/each}
+              {#each skolebegyndervurderinger as r}<option value={r}>{r}</option>{/each}
             </select>
           {:else}<span class={sag.puf_screeningsresultat ? "font-semibold" : ""}>{vis(sag.puf_screeningsresultat)}</span>{/if}
         </Felt>

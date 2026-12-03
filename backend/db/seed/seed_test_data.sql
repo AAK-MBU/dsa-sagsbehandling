@@ -41,6 +41,12 @@
        not know the address
      - offers at a secondary campus, a specialklasse, and cases where district
        school, wanted school and offer differ (skoler_afviger)
+     - four children with "Basisundervisning i dansk" (the Basisundervisning
+       tab): two open, one closed, and one PUF assessed after a Nærmere
+       afklaring
+     - five children "Henvist til anden skole end distriktsskolen" (the
+       Henviste elever tab): two open, one of them with no decision on
+       befordring yet, and three closed, one with no krav på befordring
 
    Skoleskiftere og tilflyttere (migrations 004-007), 42 cases shaped like
    the OS2Forms submissions, fitted to the two flows in step 6e. Expected
@@ -61,6 +67,8 @@
    The screening data follows a real SX export (2026-10-23): samlet_resultat
    is Alderssvarende dansk / Sprogstøttebehov / Nærmere afklaring, or
    "Ej sprogscreenet" (with zero scores) for a child SX has not screened —
+   plus SAS's "Basisundervisning i dansk" on a few children, which the
+   export did not happen to hold —
    which the status rule treats as not screened; ordforråd has 19 items and
    sprogforståelse 15; percentiles have one decimal; ordforråd's score is the
    number correct ("uden bonus"), sprogforståelse's adds a bonus. The numbers
@@ -1130,7 +1138,7 @@ FROM (VALUES
      DATEADD(DAY, -77, @i_dag), N'Skolestarter', N'Testkonsulent B', 65, 1, 0,
      72.0, 18, 1, 14, 4, 0.778, 14, N'uden bonus',
      61.9, 15, 0, 10, 5, 0.667, 13, NULL,
-     N'Nærmere afklaring', NULL, NULL,
+     N'Nærmere afklaring', N'Basisundervisning i dansk', 1,
      N'Dagplejen Vest', NULL, 751027, 751023, NULL, 0,
      NULL, NULL, NULL, N'Ny vurdering aftalt med konsulent.', NULL, NULL, NULL),
     (N'2304204991', @skoleaar, 0, DATEADD(MINUTE, 540, DATEADD(DAY, -181, @nu)), DATEADD(MINUTE, 780, DATEADD(DAY, -91, @nu)),
@@ -1188,7 +1196,7 @@ FROM (VALUES
      30.4, 15, 0, 7, 8, 0.467, 8, NULL,
      N'Sprogstøttebehov', N'Sprogstøttebehov', 1,
      N'Vuggestuen og Børnehaven Bøgen', NULL, 751013, 751054, NULL, 1,
-     N'Sølystskolen', N'Henvist til anden skole end distriktsskolen', 1, NULL, NULL, DATEADD(DAY, -45, @i_dag), NULL),
+     N'Sølystskolen', N'Henvist til anden skole end distriktsskolen', NULL, NULL, NULL, DATEADD(DAY, -45, @i_dag), NULL),
     (N'1405204020', @skoleaar, 0, DATEADD(MINUTE, 480, DATEADD(DAY, -89, @nu)), DATEADD(MINUTE, 780, DATEADD(DAY, 5, @nu)),
      NULL, NULL, NULL, NULL, NULL, NULL,
      NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
@@ -1200,7 +1208,7 @@ FROM (VALUES
      DATEADD(DAY, -74, @i_dag), N'Skolestarter', N'Testkonsulent D', 67, 1, 0,
      12.6, 11, 8, 4, 7, 0.364, 4, N'uden bonus',
      7.7, 15, 0, 5, 10, 0.333, 7, NULL,
-     N'Sprogstøttebehov', N'Sprogstøttebehov', 1,
+     N'Basisundervisning i dansk', N'Basisundervisning i dansk', 1,
      N'Børnehaven Regnbuen', NULL, 751055, NULL, NULL, 1,
      NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (N'0607204686', @skoleaar, 0, DATEADD(MINUTE, 540, DATEADD(DAY, -181, @nu)), DATEADD(MINUTE, 780, DATEADD(DAY, -96, @nu)),
@@ -1312,7 +1320,7 @@ FROM (VALUES
      DATEADD(DAY, -94, @i_dag), N'Skolestarter', N'Testkonsulent A', 74, 1, 0,
      5.7, 14, 5, 4, 10, 0.286, 4, N'uden bonus',
      0.1, 15, 0, 4, 11, 0.267, 5, NULL,
-     N'Sprogstøttebehov', N'Sprogstøttebehov', 1,
+     N'Basisundervisning i dansk', N'Basisundervisning i dansk', 1,
      N'Børnehuset Solsikken', NULL, 280458, 751066, NULL, 0,
      N'Tranbjergskolen (Grønløkke Allé)', N'Optaget på distriktsskolen', 0, NULL, NULL, DATEADD(DAY, -47, @i_dag), DATEADD(DAY, -11, @i_dag)),
     (N'1501204204', @skoleaar, 0, DATEADD(MINUTE, 540, DATEADD(DAY, -181, @nu)), DATEADD(MINUTE, 660, DATEADD(DAY, -94, @nu)),
@@ -1468,7 +1476,7 @@ FROM (VALUES
      99.9, 15, 0, 14, 1, 0.933, 14, N'uden bonus',
      N'Alderssvarende dansk', N'Alderssvarende dansk', 0,
      N'Børnehuset Ellebo', NULL, 751021, 751034, NULL, 1,
-     N'Rundhøjskolen', N'Henvist til anden skole end distriktsskolen', 1, NULL, NULL, DATEADD(DAY, -38, @i_dag), DATEADD(DAY, -11, @i_dag)),
+     N'Rundhøjskolen', N'Henvist til anden skole end distriktsskolen', 0, NULL, NULL, DATEADD(DAY, -38, @i_dag), DATEADD(DAY, -11, @i_dag)),
     (N'2307204409', @skoleaar, 0, DATEADD(MINUTE, 540, DATEADD(DAY, -181, @nu)), DATEADD(MINUTE, 660, DATEADD(DAY, -69, @nu)),
      DATEADD(DAY, -69, @i_dag), N'Skolestarter', N'Testkonsulent D', 72, 1, 0,
      72.6, 19, 0, 15, 4, 0.789, 15, N'uden bonus',
@@ -1494,7 +1502,7 @@ FROM (VALUES
      DATEADD(DAY, -91, @i_dag), N'Skolestarter', N'Testkonsulent D', 74, 1, 0,
      11.7, 11, 8, 4, 7, 0.364, 4, N'uden bonus',
      14.0, 15, 0, 5, 10, 0.333, 8, NULL,
-     N'Sprogstøttebehov', N'Sprogstøttebehov', 1,
+     N'Basisundervisning i dansk', N'Basisundervisning i dansk', 1,
      N'Børnehuset Ellebo', NULL, 751014, NULL, NULL, 0,
      NULL, NULL, NULL, NULL, NULL, NULL, NULL),
     (N'2505204378', @skoleaar, 0, DATEADD(MINUTE, 540, DATEADD(DAY, -181, @nu)), DATEADD(MINUTE, 840, DATEADD(DAY, -84, @nu)),

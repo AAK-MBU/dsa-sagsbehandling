@@ -15,6 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # database column stays free text for now. Also used by the skoleskifter schemas.
 PufResultat = Literal["Alderssvarende dansk", "Sprogstøttebehov"]
 
+# A skolebegynder's Samlet vurdering: PUF's two, plus "Basisundervisning i
+# dansk" (R7), spelled as SAS writes it in samlet_resultat. Not for
+# skoleskiftere, whose results wait on R10.
+SkolebegynderPufResultat = Literal["Alderssvarende dansk", "Sprogstøttebehov", "Basisundervisning i dansk"]
+
 
 class SkolebegynderOverviewRecord(BaseModel):
     """One row of the overview grid (view_Skolebegyndere)."""
@@ -131,7 +136,7 @@ class SkolebegynderUpdateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    puf_screeningsresultat: PufResultat | None = None
+    puf_screeningsresultat: SkolebegynderPufResultat | None = None
     skoletilbud_matrikel_id: int | None = None
     skoletilbudstype_id: int | None = None
     skoleplaceringsaarsag_id: int | None = None
