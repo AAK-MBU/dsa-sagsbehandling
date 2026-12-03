@@ -20,7 +20,7 @@
    * (Familie og myndighed); there is no Elev / Forældremyndighed switch.
    *
    *   Aktiv sag              /elev/{cpr}               the open case, any area
-   *   Skolehistorik          /elev/{cpr}/skolehistorik
+   *   Institutionshistorik   /elev/{cpr}/institutionshistorik   dagtilbud and school
    *   Familie og myndighed   /elev/{cpr}/familie-og-myndighed
    *   Tidligere afgørelser   /elev/{cpr}/afgoerelser   closed cases, any area
    *   Sprog og støtte        /elev/{cpr}/sprog-og-stoette
@@ -50,7 +50,7 @@
 
   const faner = $derived<Fane[]>([
     { href: `/elev/${cpr}`, label: "Aktiv sag", route: "/elev/[cpr]", detalje: aktivTekst },
-    { href: `/elev/${cpr}/skolehistorik`, label: "Skolehistorik", route: "/elev/[cpr]/skolehistorik" },
+    { href: `/elev/${cpr}/institutionshistorik`, label: "Institutionshistorik", route: "/elev/[cpr]/institutionshistorik" },
     { href: `/elev/${cpr}/familie-og-myndighed`, label: "Familie og myndighed", route: "/elev/[cpr]/familie-og-myndighed" },
     { href: `/elev/${cpr}/afgoerelser`, label: "Tidligere afgørelser", route: "/elev/[cpr]/afgoerelser", antal: data.afgoerelser.length },
     { href: `/elev/${cpr}/sprog-og-stoette`, label: "Sprog og støtte", route: "/elev/[cpr]/sprog-og-stoette" }

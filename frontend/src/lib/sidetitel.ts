@@ -32,7 +32,7 @@ const FASTE_TITLER: Record<string, string> = {
 // befordringssystemet names a sag; a tab other than an area's says what it is.
 const SAGS_HANDLINGER: Record<string, string> = {
   "/elev/[cpr]": "",
-  "/elev/[cpr]/skolehistorik": "Skolehistorik",
+  "/elev/[cpr]/institutionshistorik": "Institutionshistorik",
   "/elev/[cpr]/familie-og-myndighed": "Familie og myndighed",
   "/elev/[cpr]/afgoerelser": "Tidligere afgørelser",
   "/elev/[cpr]/afgoerelser/[omraade]/[id]": "Afgørelse",
