@@ -6,7 +6,7 @@
 
   import Elevoplysninger from "$lib/components/Elevoplysninger.svelte";
   import ReadOnlyNotice from "$lib/components/ReadOnlyNotice.svelte";
-  import type { ElevSag } from "$lib/elevsag";
+  import { alderTekst, type ElevSag } from "$lib/elevsag";
   import { skoleaarTekst } from "$lib/skolebegynder";
   import { formatCpr } from "$lib/tableColumnConfig";
 
@@ -23,7 +23,10 @@
    *   Institutionshistorik   /elev/{cpr}/institutionshistorik   dagtilbud and school
    *   Familie og myndighed   /elev/{cpr}/familie-og-myndighed
    *   Tidligere afgørelser   /elev/{cpr}/afgoerelser   closed cases, any area
-   *   Sprog og støtte        /elev/{cpr}/sprog-og-stoette
+   *
+   * (A "Sprog og støtte" tab showed mother tongue, language support, PPR and
+   * arrival as periods; it went in 2026-12 (Q76). The current values stand
+   * in the card.)
    *
    * Scrolled past the child's name, a slim name bar appears under the top
    * bar (R1), so the caseworker still sees whose case it is.
@@ -52,8 +55,7 @@
     { href: `/elev/${cpr}`, label: "Aktiv sag", route: "/elev/[cpr]", detalje: aktivTekst },
     { href: `/elev/${cpr}/institutionshistorik`, label: "Institutionshistorik", route: "/elev/[cpr]/institutionshistorik" },
     { href: `/elev/${cpr}/familie-og-myndighed`, label: "Familie og myndighed", route: "/elev/[cpr]/familie-og-myndighed" },
-    { href: `/elev/${cpr}/afgoerelser`, label: "Tidligere afgørelser", route: "/elev/[cpr]/afgoerelser", antal: data.afgoerelser.length },
-    { href: `/elev/${cpr}/sprog-og-stoette`, label: "Sprog og støtte", route: "/elev/[cpr]/sprog-og-stoette" }
+    { href: `/elev/${cpr}/afgoerelser`, label: "Tidligere afgørelser", route: "/elev/[cpr]/afgoerelser", antal: data.afgoerelser.length }
   ]);
 
   // An afgørelse's own page (afgoerelser/{omraade}/{id}) keeps its list's tab lit.
@@ -72,23 +74,8 @@
   const maaIkkeVide = (p: any) => p.maa_vide_barns_adresse !== null && p.maa_vide_barns_adresse !== undefined && !p.maa_vide_barns_adresse;
   const fratagne = $derived(parents.filter(maaIkkeVide));
 
-  // As befordringssystemet: age from the first 6 digits of the CPR (DDMMYY).
-  // Century: YY up to this year's two digits is this century, otherwise the
-  // last. Correct for every school-age child.
-  function alderFraCpr(c: string): number | null {
-    if (!c || c.length < 10) return null;
-    const dd = parseInt(c.slice(0, 2), 10);
-    const mm = parseInt(c.slice(2, 4), 10);
-    const yy = parseInt(c.slice(4, 6), 10);
-    const nu = new Date();
-    const aarhundrede = yy <= nu.getFullYear() % 100 ? 2000 : 1900;
-    const foedt = new Date(aarhundrede + yy, mm - 1, dd);
-    let alder = nu.getFullYear() - foedt.getFullYear();
-    if (nu.getMonth() < foedt.getMonth() || (nu.getMonth() === foedt.getMonth() && nu.getDate() < foedt.getDate())) alder--;
-    return isNaN(alder) ? null : alder;
-  }
-
-  const alder = $derived(alderFraCpr(cpr));
+  // "5 år 8 mdr." (Q57), here and in the name bar.
+  const alder = $derived(alderTekst(cpr));
 
   // The name bar's warning sign says on hover what the alert above the card
   // says, since that alert scrolls away with the card.
@@ -145,7 +132,7 @@
         <span class="text-gray-500">
           <span class="font-mono">{formatCpr(cpr)}</span>
           {#if alder !== null}
-            <span class="mx-1 text-gray-300">·</span>{alder} år
+            <span class="mx-1 text-gray-300">·</span>{alder}
           {/if}
         </span>
         {#if aktivTekst}
@@ -200,8 +187,9 @@
           <p class="text-sm text-gray-500 mt-0.5">
             <span class="font-mono">{formatCpr(cpr)}</span>
             {#if alder !== null}
-              <span class="mx-1.5 text-gray-300">·</span>{alder} år
+              <span class="mx-1.5 text-gray-300">·</span>{alder}
             {/if}
+            <span class="mx-1.5 text-gray-300">·</span>{stamdata.koen ?? "Køn ukendt"}
           </p>
         </div>
       </div>
