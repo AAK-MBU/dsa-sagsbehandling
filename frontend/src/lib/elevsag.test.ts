@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { afgoerelser, alleSager, daekkerIDag, erAabenPeriode, erAktiv, sagHref, type ElevSag } from "./elevsag";
+import { afgoerelser, aktuelSkoleTekst, alderTekst, alleSager, daekkerIDag, erAabenPeriode, erAktiv, sagHref, type ElevSag } from "./elevsag";
 import type { SkolebegynderRow } from "./skolebegynder";
 import type { SkoleskifterRow } from "./skoleskifter";
 
@@ -108,5 +108,52 @@ describe("periods", () => {
     expect(daekkerIDag("2026-01-01", "2026-06-30", "2026-07-01")).toBe(false);
     expect(daekkerIDag("2026-01-01", null, "2030-01-01")).toBe(true);
     expect(daekkerIDag("2026-01-02T00:00:00", null, "2026-01-01")).toBe(false);
+  });
+});
+
+
+describe("alderTekst", () => {
+  const nu = new Date(2026, 11, 4); // 4 December 2026
+
+  it("gives years and months", () => {
+    expect(alderTekst("1203214102", nu)).toBe("5 år 8 mdr.");
+  });
+
+  it("gives whole years when the months are 0", () => {
+    expect(alderTekst("0412204102", nu)).toBe("6 år");
+  });
+
+  it("counts a month only once its day has come", () => {
+    expect(alderTekst("0512204102", nu)).toBe("5 år 11 mdr.");
+  });
+
+  it("puts a two-digit year after this year in the last century", () => {
+    expect(alderTekst("0101990000", nu)).toBe("27 år 11 mdr.");
+  });
+
+  it("returns null for a CPR it cannot read", () => {
+    expect(alderTekst(null, nu)).toBeNull();
+    expect(alderTekst("abc", nu)).toBeNull();
+    expect(alderTekst("3213204102", nu)).toBeNull();
+  });
+});
+
+
+describe("aktuelSkoleTekst", () => {
+  it("puts the class after the school", () => {
+    expect(aktuelSkoleTekst("Hasle Skole", "3.", "3.A")).toBe("Hasle Skole, 3.A");
+  });
+
+  it("falls back to the grade without a class letter", () => {
+    expect(aktuelSkoleTekst("Hasle Skole", "3.", null)).toBe("Hasle Skole, 3. klasse");
+  });
+
+  it("shows the school alone before school start", () => {
+    expect(aktuelSkoleTekst("Hasle Skole", null, null)).toBe("Hasle Skole");
+  });
+
+  it("shows the grade alone without a school, and null with nothing", () => {
+    expect(aktuelSkoleTekst(null, "7.", null)).toBe("7. klasse");
+    expect(aktuelSkoleTekst(null, null, null)).toBeNull();
   });
 });
