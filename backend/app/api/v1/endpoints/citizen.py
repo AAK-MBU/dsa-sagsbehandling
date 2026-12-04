@@ -66,10 +66,10 @@ def get_soeskende(cpr: str, db: DbSession):
 
 
 # DSA: the Elev_* history (migration 006) — not in befordringssystemet. Read
-# by the student page's Skolehistorik and Sprog og støtte tabs.
+# by the student page's Institutionshistorik and Sprog og støtte tabs.
 @router.get("/stamdata/{cpr}/historik")
 def get_historik(cpr: str, db: DbSession):
-    """The child's school history, mother tongue, language support, PPR and arrival."""
+    """The child's school and dagtilbud history, mother tongue, language support, PPR and arrival."""
 
     return CitizenService(db=db).get_historik(cpr=cpr)
 

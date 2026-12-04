@@ -299,17 +299,19 @@ class CitizenService:
     def get_historik(self, cpr: str) -> dict:
         """The child's history from the Elev_* tables (migration 006).
 
-        What the student page's Skolehistorik and Sprog og støtte tabs show.
-        Read-only: LIS fills these tables, the backend never writes them (see
-        models/elev_historik.py).
+        What the student page's Institutionshistorik and Sprog og støtte tabs
+        show. Read-only: LIS fills these tables, the backend never writes them
+        (see models/elev_historik.py).
 
         Each list is newest period first. Open periods come back as they are
-        stored: gyldig_til NULL in Elev_Skolehistorik, 9999-12-31 in the
-        others. The frontend reads both as "open".
+        stored: gyldig_til NULL in Elev_Skolehistorik and
+        Elev_Dagtilbudshistorik, 9999-12-31 in the others. The frontend reads
+        both as "open".
 
         Returns:
-            A dict with skolehistorik, modersmaal, sprogstoettebehov and ppr
-            (lists), and indrejse (one dict, or None when the child has no row).
+            A dict with skolehistorik, dagtilbudshistorik, modersmaal,
+            sprogstoettebehov and ppr (lists), and indrejse (one dict, or None
+            when the child has no row).
         """
 
         params = {"cpr": cpr}
@@ -325,8 +327,7 @@ class CitizenService:
                     h.elevklassetrin,
                     h.klassebetegnelse,
                     h.distriktsskolekode,
-                    ds.skolenavn          AS distriktsskole,
-                    h.kilde
+                    ds.skolenavn          AS distriktsskole
                 FROM
                     [dsa].[Elev_Skolehistorik] h
                 LEFT JOIN
@@ -339,6 +340,23 @@ class CitizenService:
                     h.cpr = :cpr
                 ORDER BY
                     h.gyldig_fra DESC
+            """),
+            params,
+        ))
+
+        # DSA (R24, migration 008): filled from KMD I2 via LIS.
+        dagtilbudshistorik = self._rows_to_dicts(self.db.execute(
+            text("""
+                SELECT
+                    dagtilbudshistorik_id,
+                    gyldig_fra,
+                    gyldig_til,
+                    dagtilbud,
+                    afdeling,
+                    dagtilbudstype
+                FROM [dsa].[Elev_Dagtilbudshistorik]
+                WHERE cpr = :cpr
+                ORDER BY gyldig_fra DESC
             """),
             params,
         ))
@@ -384,6 +402,7 @@ class CitizenService:
 
         return {
             "skolehistorik": skolehistorik,
+            "dagtilbudshistorik": dagtilbudshistorik,
             "modersmaal": modersmaal,
             "sprogstoettebehov": sprogstoettebehov,
             "ppr": ppr,

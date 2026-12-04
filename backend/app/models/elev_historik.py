@@ -9,13 +9,15 @@ only the person.
     Elev_Sprogstoettebehov  periods with sprogstøttebehov
     Elev_PPR                periods known by PPR
     Elev_Indrejse           first and latest arrival in Denmark (some children)
+    Elev_Dagtilbudshistorik dagtilbud, afdeling and type (migration 008)
 
 Not lookup tables: each row is a fact about one child, not a shared value
 that cases point at.
 
-Filled from LIS only; the backend does not write them. The open-ended period
-is the current one — gyldig_til NULL in Elev_Skolehistorik, 9999-12-31
-(AABEN) in the others — and view_Elev_Aktuel puts those back beside the
+Filled from LIS only (Elev_Dagtilbudshistorik: KMD I2 via LIS, by a SAS
+job); the backend does not write them. The open-ended period
+is the current one — gyldig_til NULL in Elev_Skolehistorik and
+Elev_Dagtilbudshistorik, 9999-12-31 (AABEN) in the others — and view_Elev_Aktuel puts those back beside the
 person under Elev's old column names, which is how the services read them.
 """
 
@@ -73,6 +75,39 @@ class ElevSkolehistorik(Base):
     )
 
     distriktsskolekode: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class ElevDagtilbudshistorik(Base):
+    """A child's dagtilbud over time (R24, migration 008).
+
+    Built like Elev_Skolehistorik: gyldig_til NULL marks the current period,
+    and the database allows one per child (UX_Elev_Dagtilbudshistorik_aaben).
+    No kilde column: the student page does not show where a row came from.
+    """
+
+    __tablename__ = "Elev_Dagtilbudshistorik"
+    __table_args__ = {"schema": DB_SCHEMA}
+
+    dagtilbudshistorik_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    cpr: Mapped[str] = mapped_column(
+        String(10),
+        ForeignKey(f"{DB_SCHEMA}.Elev.cpr"),
+        nullable=False,
+    )
+
+    dagtilbud: Mapped[str | None] = mapped_column(Unicode(200), nullable=True)
+    afdeling: Mapped[str | None] = mapped_column(Unicode(200), nullable=True)
+    # Dagpleje, Vuggestue, Børnehave, ...
+    dagtilbudstype: Mapped[str | None] = mapped_column(Unicode(50), nullable=True)
+    gyldig_fra: Mapped[date] = mapped_column(Date, nullable=False)
+    gyldig_til: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+    oprettet_tidspunkt: Mapped[datetime] = mapped_column(
+        DATETIME2,
+        nullable=False,
+        server_default=text("sysdatetime()"),
+    )
 
 
 class ElevModersmaal(Base):

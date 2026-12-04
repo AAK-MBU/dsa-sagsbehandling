@@ -97,12 +97,19 @@
      Elev_Indrejse          the six children with an arrival date and the
                             children in modtagelsesklasse (~19); every
                             third of them with an earlier first entry
+     Elev_Dagtilbudshistorik (migration 008) vuggestue or dagpleje from 10
+                            months, børnehave from 2 years 10 months until
+                            school starts — open for the skolebegyndere, in
+                            the dagtilbud their case names. Only the time the
+                            child lived in Aarhus, so a child who came after
+                            school start has none. Every fifth child changed
+                            børnehave half way.
 
    Statuses are not hand-set except Afsluttet: the cases are inserted as
    "Potentiel skolestarter" and usp_recalculate_skolebegynder_status derives the rest,
    so this file also exercises the status rule.
 
-   Requires migrations 001-007, seed_lookup_data.sql (including
+   Requires migrations 001-008, seed_lookup_data.sql (including
    Skolematrikel) and the stored procedures. The preview in step 8 reads the
    tables, not the views, so it works whichever version of the views is in
    place.
@@ -180,6 +187,12 @@ BEGIN
     RETURN;
 END;
 
+IF OBJECT_ID(N'[dsa].[Elev_Dagtilbudshistorik]', N'U') IS NULL
+BEGIN
+    RAISERROR('STOPPET: databasen mangler migration 008 (Elev_Dagtilbudshistorik). Koer 008_elev_dagtilbudshistorik.sql foerst.', 16, 1);
+    RETURN;
+END;
+
 
 BEGIN TRANSACTION;
 
@@ -197,6 +210,7 @@ DELETE FROM [dsa].[Elev_Modersmaal];
 DELETE FROM [dsa].[Elev_PPR];
 DELETE FROM [dsa].[Elev_Sprogstoettebehov];
 DELETE FROM [dsa].[Elev_Skolehistorik];
+DELETE FROM [dsa].[Elev_Dagtilbudshistorik];
 DELETE FROM [dsa].[Foraelder];
 DELETE FROM [dsa].[Elev];
 DELETE FROM [dsa].[Adresse];
@@ -2313,6 +2327,7 @@ JOIN   [dsa].[SagsaktivitetType] t ON t.type_kode = N'sag_oprettet';
 
    Conventions, as the tables have them:
      Elev_Skolehistorik      gyldig_til NULL = current (at most one per child)
+     Elev_Dagtilbudshistorik gyldig_til NULL = current (at most one per child)
      Elev_Modersmaal         gyldig_til 9999-12-31 = current
      Elev_PPR /
      Elev_Sprogstoettebehov  slutdato 9999-12-31 = current
@@ -2341,6 +2356,8 @@ SELECT
     sb.sprogstoettebehov   AS sb_sprog,
     sb.screeningsdato      AS sb_screening,
     sb.sagsbehandlingsdato AS sb_sagsbeh,
+    sb.dagtilbud           AS sb_dagtilbud,
+    sb.dagtilbud_afdeling  AS sb_afdeling,
     ss.nuvaerende_skoletilbud AS ss_tilbud,
     ss.screeningsdato      AS ss_screening,
     ss.samlet_resultat     AS ss_resultat,
@@ -2355,7 +2372,8 @@ CROSS APPLY (SELECT COALESCE(
         TRY_CONVERT(date, CONCAT('20', SUBSTRING(k.cpr, 5, 2), SUBSTRING(k.cpr, 3, 2), LEFT(k.cpr, 2)), 112),
         DATEFROMPARTS(2000 + CAST(SUBSTRING(k.cpr, 5, 2) AS INT), CAST(SUBSTRING(k.cpr, 3, 2) AS INT), 28)
     ) AS foedt) f
-OUTER APPLY (SELECT TOP (1) x.sprogstoettebehov, x.screeningsdato, x.sagsbehandlingsdato
+OUTER APPLY (SELECT TOP (1) x.sprogstoettebehov, x.screeningsdato, x.sagsbehandlingsdato,
+                    x.dagtilbud, x.dagtilbud_afdeling
              FROM [dsa].[Skolebegynder] x WHERE x.cpr = k.cpr ORDER BY x.skoleaar DESC) sb
 OUTER APPLY (SELECT TOP (1) x.nuvaerende_skoletilbud, x.nuvaerende_kommune, x.modtaget_tidspunkt,
                     x.screeningsdato, x.samlet_resultat, x.ppr_sendt_dato, x.modersmaal_skole, x.modersmaal_foraelder
@@ -2491,6 +2509,67 @@ FROM   segmenter s
 JOIN   #elev_info e ON e.cpr = s.cpr;
 
 PRINT CONCAT('Elev_Skolehistorik: ', @@ROWCOUNT, ' row(s).');
+
+
+-- --- Elev_Dagtilbudshistorik (migration 008) ---------------------------------
+
+-- Vuggestue (or, every third child, dagpleje) from 10 months, børnehave from
+-- 2 years 10 months until the day before 0. klasse began — still open for a
+-- child not at school yet. The open børnehave of a skolebegynder is the one
+-- its case names; the others' names are made up from n. Every fifth child
+-- changed børnehave half way. Each period is cut where the child came to
+-- Aarhus, so a child who arrived after school start has no dagtilbud at all.
+WITH grund AS (
+    SELECT e.cpr, e.n, e.i_aarhus_fra, e.sb_dagtilbud, e.sb_afdeling,
+           DATEADD(MONTH, 10, e.foedt) AS vug_fra,
+           DATEADD(MONTH, 34, e.foedt) AS bh_fra,
+           CASE WHEN e.trin IS NOT NULL
+                THEN DATEADD(DAY, -1, DATEADD(YEAR, -e.trin, @aar_start)) END AS bh_til,
+           CHOOSE(e.n % 6 + 1, N'Dagtilbud Nord', N'Dagtilbud Syd', N'Dagtilbud Vest',
+                  N'Dagtilbud Øst', N'Dagtilbud Midt', N'Dagtilbud Bakkerne') AS omraade
+    FROM #elev_info e
+),
+perioder AS (
+    -- Before børnehave
+    SELECT g.cpr, g.omraade AS dagtilbud,
+           CASE WHEN g.n % 3 = 0 THEN N'Dagplejen'
+                ELSE CHOOSE(g.n % 4 + 1, N'Vuggestuen Mælkebøtten', N'Vuggestuen Spiren',
+                            N'Vuggestuen Regnbuen', N'Vuggestuen Myretuen') END AS afdeling,
+           CASE WHEN g.n % 3 = 0 THEN N'Dagpleje' ELSE N'Vuggestue' END AS dagtilbudstype,
+           g.vug_fra AS fra, DATEADD(DAY, -1, g.bh_fra) AS til
+    FROM grund g
+    UNION ALL
+    -- The børnehave the child left half way (every fifth child)
+    SELECT g.cpr, g.omraade,
+           CHOOSE((g.n + 2) % 5 + 1, N'Børnehaven Solstrålen', N'Børnehuset Kastanjen',
+                  N'Børnehaven Troldehøj', N'Børnehuset Lærken', N'Børnehaven Stjernen'),
+           N'Børnehave', g.bh_fra, DATEADD(DAY, -1, m.midt)
+    FROM grund g
+    CROSS APPLY (SELECT DATEADD(DAY, DATEDIFF(DAY, g.bh_fra, COALESCE(g.bh_til, @i_dag)) / 2, g.bh_fra) AS midt) m
+    WHERE g.n % 5 = 2
+    UNION ALL
+    -- The last børnehave: open until school starts
+    SELECT g.cpr,
+           CASE WHEN g.bh_til IS NULL AND g.sb_dagtilbud IS NOT NULL THEN g.sb_dagtilbud ELSE g.omraade END,
+           CASE WHEN g.bh_til IS NULL AND g.sb_dagtilbud IS NOT NULL THEN g.sb_afdeling
+                ELSE CHOOSE(g.n % 5 + 1, N'Børnehaven Solstrålen', N'Børnehuset Kastanjen',
+                            N'Børnehaven Troldehøj', N'Børnehuset Lærken', N'Børnehaven Stjernen') END,
+           N'Børnehave',
+           CASE WHEN g.n % 5 = 2 THEN m.midt ELSE g.bh_fra END,
+           g.bh_til
+    FROM grund g
+    CROSS APPLY (SELECT DATEADD(DAY, DATEDIFF(DAY, g.bh_fra, COALESCE(g.bh_til, @i_dag)) / 2, g.bh_fra) AS midt) m
+)
+INSERT INTO [dsa].[Elev_Dagtilbudshistorik]
+    (cpr, dagtilbud, afdeling, dagtilbudstype, gyldig_fra, gyldig_til)
+SELECT p.cpr, p.dagtilbud, p.afdeling, p.dagtilbudstype, x.fra, p.til
+FROM   perioder p
+JOIN   grund g ON g.cpr = p.cpr
+CROSS APPLY (SELECT CASE WHEN p.fra < g.i_aarhus_fra THEN g.i_aarhus_fra ELSE p.fra END AS fra) x
+WHERE  (p.til IS NULL OR x.fra <= p.til)
+  AND  x.fra <= @i_dag;
+
+PRINT CONCAT('Elev_Dagtilbudshistorik: ', @@ROWCOUNT, ' row(s).');
 
 
 -- --- Elev_Sprogstoettebehov --------------------------------------------------
@@ -2938,7 +3017,8 @@ UNION ALL SELECT N'Elev_Skolehistorik', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE 
 UNION ALL SELECT N'Elev_Modersmaal', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHEN gyldig_til = '99991231' THEN 1 ELSE 0 END) FROM [dsa].[Elev_Modersmaal]
 UNION ALL SELECT N'Elev_Sprogstoettebehov', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHEN slutdato = '99991231' THEN 1 ELSE 0 END) FROM [dsa].[Elev_Sprogstoettebehov]
 UNION ALL SELECT N'Elev_PPR', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHEN slutdato = '99991231' THEN 1 ELSE 0 END) FROM [dsa].[Elev_PPR]
-UNION ALL SELECT N'Elev_Indrejse', COUNT(*), COUNT(DISTINCT cpr), NULL FROM [dsa].[Elev_Indrejse];
+UNION ALL SELECT N'Elev_Indrejse', COUNT(*), COUNT(DISTINCT cpr), NULL FROM [dsa].[Elev_Indrejse]
+UNION ALL SELECT N'Elev_Dagtilbudshistorik', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHEN gyldig_til IS NULL THEN 1 ELSE 0 END) FROM [dsa].[Elev_Dagtilbudshistorik];
 
 -- A few whole histories: a 4th grader who changed school after 1. klasse,
 -- a 7th grader moving here from Silkeborg, a newly arrived 2nd grader in
@@ -2949,6 +3029,12 @@ FROM   [dsa].[Elev_Skolehistorik] h
 JOIN   [dsa].[Elev] e ON e.cpr = h.cpr
 WHERE  e.adresseringsnavn IN (N'Sofiia Abdi', N'Emre Karimi', N'Yusuf Kovač', N'Fatima Karimi')
 ORDER BY e.adresseringsnavn, h.gyldig_fra;
+
+SELECT e.adresseringsnavn, d.dagtilbud, d.afdeling, d.dagtilbudstype, d.gyldig_fra, d.gyldig_til
+FROM   [dsa].[Elev_Dagtilbudshistorik] d
+JOIN   [dsa].[Elev] e ON e.cpr = d.cpr
+WHERE  e.adresseringsnavn IN (N'Sofiia Abdi', N'Emre Karimi', N'Yusuf Kovač', N'Fatima Karimi')
+ORDER BY e.adresseringsnavn, d.gyldig_fra;
 
 SELECT e.adresseringsnavn, x.tabel, x.vaerdi, x.fra, x.til
 FROM   [dsa].[Elev] e
