@@ -36,7 +36,6 @@ const SAGS_HANDLINGER: Record<string, string> = {
   "/elev/[cpr]/familie-og-myndighed": "Familie og myndighed",
   "/elev/[cpr]/afgoerelser": "Tidligere afgørelser",
   "/elev/[cpr]/afgoerelser/[omraade]/[id]": "Afgørelse",
-  "/elev/[cpr]/sprog-og-stoette": "Sprog og støtte",
 };
 
 export function sidetitel(

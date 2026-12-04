@@ -103,3 +103,42 @@ export const erAabenPeriode = (slut: string | null | undefined) => !slut || slut
 export function daekkerIDag(fra: string, til: string | null | undefined, iDag: string): boolean {
   return fra.slice(0, 10) <= iDag && (erAabenPeriode(til) || til!.slice(0, 10) >= iDag);
 }
+
+
+/**
+ * The child's age from the CPR's first six digits (DDMMYY), as "5 år 8 mdr."
+ * (Q57); whole years only when the months are 0. Century: YY up to this
+ * year's two digits is this century, otherwise the last — right for every
+ * school-age child. Null for a CPR it cannot read.
+ */
+export function alderTekst(cpr: string | null | undefined, nu: Date = new Date()): string | null {
+  if (!cpr || !/^\d{6}/.test(cpr)) return null;
+  const dd = parseInt(cpr.slice(0, 2), 10);
+  const mm = parseInt(cpr.slice(2, 4), 10);
+  const yy = parseInt(cpr.slice(4, 6), 10);
+  if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
+  const aar = (yy <= nu.getFullYear() % 100 ? 2000 : 1900) + yy;
+
+  let maaneder = (nu.getFullYear() - aar) * 12 + (nu.getMonth() - (mm - 1));
+  if (nu.getDate() < dd) maaneder--;
+  if (maaneder < 0) return null;
+
+  const hele = Math.floor(maaneder / 12);
+  const rest = maaneder % 12;
+  return rest === 0 ? `${hele} år` : `${hele} år ${rest} mdr.`;
+}
+
+
+/**
+ * "Aktuel skole" with the class after it (Q57): "Hasle Skole, 3.A". Without a
+ * class letter, the grade: "Hasle Skole, 3. klasse". Without a school, the
+ * class or grade alone; null when there is neither.
+ */
+export function aktuelSkoleTekst(
+  skole: string | null | undefined,
+  klassetrin: string | null | undefined,
+  klasse: string | null | undefined
+): string | null {
+  const k = klasse || (klassetrin ? `${klassetrin} klasse` : null);
+  return [skole, k].filter(Boolean).join(", ") || null;
+}

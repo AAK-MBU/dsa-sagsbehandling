@@ -1,9 +1,13 @@
 <script lang="ts">
+  import { aktuelSkoleTekst } from "$lib/elevsag";
+
   /**
    * A student's stamdata, rendered identically wherever it appears.
    *
-   * DSA: ported from befordringssystemet's Elevoplysninger — same 5 × 2 grid,
-   * same labels-above-values markup — with DSA's fields. The card sits on the
+   * DSA: ported from befordringssystemet's Elevoplysninger — same
+   * labels-above-values markup — with DSA's fields, in a 4 × 2 grid since
+   * Q57 made the card more compact: Køn moved up next to CPR and age, and
+   * the class stands after the school instead of in a field of its own. The card sits on the
    * student page above the area tabs, so it holds what is relevant to every
    * area (the "Stamdata - Barn" fields the field inventory lists for most of
    * them); what only one area uses (ønsket skole, screening, kommende
@@ -34,7 +38,7 @@
   // it is registered. The header says the child is protected.
   $: folkeregisteradresse = elev?.navne_adresse_beskyttelse ? "Beskyttet" : (elev?.folkeregister_adresse ?? null);
 
-  $: klassetrin = [elev?.elevklassetrin, elev?.klassebetegnelse].filter(Boolean).join(" · ") || null;
+  $: aktuelSkole = aktuelSkoleTekst(elev?.skole_navn, elev?.elevklassetrin, elev?.klassebetegnelse);
 
   const jaNej = (v: boolean | null | undefined) => (v === null || v === undefined ? "—" : v ? "Ja" : "Nej");
 
@@ -51,10 +55,10 @@
   </div>
 {/if}
 
-<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-5">
+<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3">
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Sags-ID</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Sags-ID</p>
     {#if sagsId && sagsUrl}
       <a
         href={sagsUrl}
@@ -71,50 +75,40 @@
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Folkeregisteradresse</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Folkeregisteradresse</p>
     <p class="text-sm text-gray-800 break-words" title={folkeregisteradresse ?? ""}>{folkeregisteradresse ?? "—"}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Distriktsskole</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Distriktsskole</p>
     <p class="text-sm text-gray-800">
       {elev?.distriktsskole ?? "—"}{#if elev?.distriktsskolekode}<span class="ml-1 text-gray-500">({elev.distriktsskolekode})</span>{/if}
     </p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Aktuel skole</p>
-    <p class="text-sm text-gray-800 break-words">{elev?.skole_navn ?? "—"}</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Aktuel skole</p>
+    <p class="text-sm text-gray-800 break-words">{aktuelSkole ?? "—"}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Klassetrin</p>
-    <p class="text-sm text-gray-800">{klassetrin ?? "—"}</p>
-  </div>
-
-  <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Modersmål</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Modersmål</p>
     <p class="text-sm text-gray-800">{elev?.modersmaal ?? "—"}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Tilflyttet DK</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Tilflyttet DK</p>
     <p class="text-sm text-gray-800">{dato(elev?.tilflyttet_dk_dato)}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Sprogstøttebehov</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Sprogstøttebehov</p>
     <p class="text-sm text-gray-800">{jaNej(elev?.sprogstoettebehov)}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">PPR</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">PPR</p>
     <p class="text-sm text-gray-800">{jaNej(elev?.ppr_status)}</p>
-  </div>
-
-  <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Køn</p>
-    <p class="text-sm text-gray-800">{elev?.koen ?? "—"}</p>
   </div>
 
 </div>
