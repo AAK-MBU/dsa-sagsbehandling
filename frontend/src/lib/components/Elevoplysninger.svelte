@@ -55,10 +55,10 @@
   </div>
 {/if}
 
-<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-5">
+<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3">
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Sags-ID</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Sags-ID</p>
     {#if sagsId && sagsUrl}
       <a
         href={sagsUrl}
@@ -75,39 +75,39 @@
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Folkeregisteradresse</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Folkeregisteradresse</p>
     <p class="text-sm text-gray-800 break-words" title={folkeregisteradresse ?? ""}>{folkeregisteradresse ?? "—"}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Distriktsskole</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Distriktsskole</p>
     <p class="text-sm text-gray-800">
       {elev?.distriktsskole ?? "—"}{#if elev?.distriktsskolekode}<span class="ml-1 text-gray-500">({elev.distriktsskolekode})</span>{/if}
     </p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Aktuel skole</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Aktuel skole</p>
     <p class="text-sm text-gray-800 break-words">{aktuelSkole ?? "—"}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Modersmål</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Modersmål</p>
     <p class="text-sm text-gray-800">{elev?.modersmaal ?? "—"}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Tilflyttet DK</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Tilflyttet DK</p>
     <p class="text-sm text-gray-800">{dato(elev?.tilflyttet_dk_dato)}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">Sprogstøttebehov</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">Sprogstøttebehov</p>
     <p class="text-sm text-gray-800">{jaNej(elev?.sprogstoettebehov)}</p>
   </div>
 
   <div>
-    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">PPR</p>
+    <p class="text-[10px] font-bold uppercase tracking-wider text-gray-500 mb-1">PPR</p>
     <p class="text-sm text-gray-800">{jaNej(elev?.ppr_status)}</p>
   </div>
 

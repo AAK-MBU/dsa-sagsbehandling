@@ -13,8 +13,8 @@
   /**
    * The student page — one per child, for every area.
    *
-   * One card for the child, with the protection warnings above it: name, CPR
-   * and age on top, the stamdata under them (until R15 these were two cards,
+   * One card for the child, with the protection warnings above it: name, CPR,
+   * age and Køn on one line on top, the stamdata under them (until R15 these were two cards,
    * as befordringssystemet's /sag/[cpr]). Under the card, DSA's own part: tabs about the child, each its own route, so the back
    * button and a reload stay on it. The custody holders are a tab too
    * (Familie og myndighed); there is no Elev / Forældremyndighed switch.
@@ -176,15 +176,16 @@
     {/if}
 
 
-    <!-- The child: name on top, stamdata under it, for every area -->
+    <!-- The child: name, CPR, age and Køn on one line (Q77 D, wrapping
+         under the name when narrow), stamdata under it, for every area -->
     <div class="rounded-2xl px-4 md:px-6 py-5 mb-6 kort">
-      <div class="flex items-center gap-4" bind:this={navnelinje}>
-        <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-xl shrink-0" style="background-color: #3b2168;">
+      <div class="flex items-center gap-3" bind:this={navnelinje}>
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0" style="background-color: #3b2168;">
           {initial}
         </div>
-        <div>
+        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
           <h1 class="text-xl font-bold" style="color: #271347;">{stamdata.adresseringsnavn ?? "—"}</h1>
-          <p class="text-sm text-gray-500 mt-0.5">
+          <p class="text-sm text-gray-500">
             <span class="font-mono">{formatCpr(cpr)}</span>
             {#if alder !== null}
               <span class="mx-1.5 text-gray-300">·</span>{alder}
@@ -194,7 +195,7 @@
         </div>
       </div>
 
-      <div class="mt-5 pt-5 border-t border-gray-100">
+      <div class="mt-4 pt-4 border-t border-gray-100">
         <Elevoplysninger elev={stamdata} titel={null} />
       </div>
     </div>
