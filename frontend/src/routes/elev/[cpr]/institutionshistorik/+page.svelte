@@ -7,8 +7,10 @@
   /**
    * Institutionshistorik (R24) — the child's dagtilbud on top, from
    * Elev_Dagtilbudshistorik (KMD I2 via LIS), and its schools, classes and
-   * district under it, from Elev_Skolehistorik. Both newest first; an open
-   * period is the current one. Where a row came from is not shown (Q50).
+   * district under it, from Elev_Skolehistorik. Both oldest first, so each
+   * table reads as a timeline ending in the current (open) period. The API
+   * sends them newest first, which other callers rely on; the page turns
+   * them round. Where a row came from is not shown (Q50).
    *
    * Each table folds away with a click on its heading, to make room for the
    * other. The browser remembers it for every child, so a caseworker who
@@ -42,8 +44,8 @@
 
   const perioder = (n: number) => (n === 1 ? "1 periode" : `${n} perioder`);
 
-  $: dagtilbud = data.dagtilbudshistorik;
-  $: skoler = data.skolehistorik;
+  $: dagtilbud = [...data.dagtilbudshistorik].reverse();
+  $: skoler = [...data.skolehistorik].reverse();
 
   const tekst = (v: string | null | undefined) => v || "—";
   const skole = (navn: string | null, kode: number | null) => navn ?? (kode ? String(kode) : "—");

@@ -5,7 +5,8 @@ import type { PageServerLoad } from "./$types";
 
 /**
  * The Institutionshistorik tab (R24): the child's rows in
- * Elev_Dagtilbudshistorik and Elev_Skolehistorik, each newest first.
+ * Elev_Dagtilbudshistorik and Elev_Skolehistorik, each newest first (the
+ * page shows them oldest first).
  */
 export const load: PageServerLoad = async (event) => {
   const res = await backendUserFetcher(event)(`/citizen/stamdata/${event.params.cpr}/historik`);
