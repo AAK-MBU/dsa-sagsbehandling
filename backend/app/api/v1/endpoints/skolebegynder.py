@@ -134,7 +134,7 @@ def update_skolebegynder(
     dependencies=[RequireEdit],
 )
 def afslut(skolebegynder_id: int, db: DbSession, udfoert_af: CurrentUser):
-    """Close a case once the letter has gone out. Needs a school offer."""
+    """Close a reopened case whose decision is made (cases close by themselves otherwise)."""
 
     return SkolebegynderService(db=db).afslut(
         skolebegynder_id=skolebegynder_id,

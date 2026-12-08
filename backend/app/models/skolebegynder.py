@@ -22,9 +22,10 @@ DB_SCHEMA = "dsa"
 class Skolebegynder(Base):
     """A skolebegynder case.
 
-    status_id is owned by usp_recalculate_skolebegynder_status for every
-    status but "Afsluttet" — write the data, then recalculate, rather than
-    setting the status directly.
+    status_id is owned by usp_recalculate_skolebegynder_status — write the
+    data, then recalculate, rather than setting the status directly. The
+    procedure also closes a case ("Afsluttet") once the decision is made
+    (R18); only reopening (genaabn) takes a case out of "Afsluttet".
     """
 
     __tablename__ = "Skolebegynder"
@@ -134,6 +135,10 @@ class Skolebegynder(Base):
     journalfil_dannet: Mapped[date | None] = mapped_column(Date, nullable=True)
     graffil_dannet: Mapped[date | None] = mapped_column(Date, nullable=True)
     afsluttet_dato: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Set when a closed case is reopened (migration 009). The procedure does
+    # not close a reopened case again until skoletilbud, skoletilbudstype or
+    # krav_paa_befordring changes; the service clears the flag when one does.
+    genaabnet: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("0"))
 
     # --- Bookkeeping, as on befordringssystemet's Bevilling ---
     # updated_at is maintained by trg_Skolebegynder_UpdatedAt.
