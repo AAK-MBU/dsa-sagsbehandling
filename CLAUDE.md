@@ -73,7 +73,11 @@ Layering: `api/v1/endpoints/*` (routers) → `services/*` (logic) → `models/*`
 
 ### Case status is derived, not set
 
-Reads go through SQL views, writes through the ORM, and status through stored procedures `usp_recalculate_skolebegynder_status` and `usp_recalculate_skoleskifter_status`. A service write updates the data and then calls the procedure. It never sets a status directly. The one exception is "Afsluttet", which a person sets via afslut/genaabn, and the procedures never move a case into or out of it. To change status rules, edit the procedure, not Python.
+Reads go through SQL views, writes through the ORM, and status through stored procedures `usp_recalculate_skolebegynder_status` and `usp_recalculate_skoleskifter_status`. A service write updates the data and then calls the procedure. It never sets a status directly. To change status rules, edit the procedure, not Python.
+
+"Afsluttet" differs per area. A procedure may move a case into "Afsluttet" but never out of it: only genaabn reopens a case.
+- Skolebegynder (R18, migration 009): the procedure closes the case once the decision is made: skoletilbud and skoletilbudstype are set, and for "Henvist til anden skole end distriktsskolen" `krav_paa_befordring` is set too. Three types close on the type alone. Genaabn sets `genaabnet`, which keeps the case open until skoletilbud, type or befordring changes (the service clears the flag). Afslut only closes a reopened case, by clearing the flag and running the procedure.
+- Skoleskifter: a person closes the case via afslut, or the procedure closes it the day after the offer date.
 
 ### Database (`backend/db`)
 
