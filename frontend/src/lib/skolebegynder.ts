@@ -57,6 +57,8 @@ export type SkolebegynderRow = {
   bemaerkning: string | null;
   sagsbehandlingsdato: string | null;
   afsluttet_dato: string | null;
+  /** Reopened: does not close itself until skoletilbud, type or befordring changes (R18). */
+  genaabnet: boolean;
   skoler_afviger: boolean;
   aabne_aendringer: number;
   updated_at: string;
@@ -199,6 +201,25 @@ export const basisundervisning = "Basisundervisning i dansk";
 
 /** The skoletilbudstype of a child referred to a school other than the district's. */
 export const henvist = "Henvist til anden skole end distriktsskolen";
+
+/**
+ * Why an open case is not closed by itself, or null when nothing holds it
+ * open (R18). The rule itself is the status procedure's; this only explains
+ * the two cases it keeps open on purpose: a reopened case (Q36) and a henvist
+ * case with no decision on befordring yet (Q34).
+ */
+export function hvorforIkkeAfsluttet(
+  sag: Pick<SkolebegynderRow, "status_tekst" | "genaabnet" | "skoletilbudstype_tekst" | "krav_paa_befordring">
+): string | null {
+  if (sag.status_tekst === "Afsluttet") return null;
+  if (sag.genaabnet) {
+    return "Sagen er genåbnet og afsluttes ikke automatisk, før skoletilbud, skoletilbudstype eller krav på befordring ændres. Er afgørelsen uændret, så afslut sagen selv.";
+  }
+  if (sag.status_tekst === "Skoleplaceret" && sag.skoletilbudstype_tekst === henvist && sag.krav_paa_befordring === null) {
+    return "Henvist elev: sagen afsluttes automatisk, når krav på befordring er angivet (Ja eller Nej).";
+  }
+  return null;
+}
 
 /**
  * Which cases a tab shows. Ændringer is a different list (changes, not

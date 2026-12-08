@@ -6,6 +6,8 @@ import {
   dato,
   erScreenet,
   faneFraQuery,
+  henvist,
+  hvorforIkkeAfsluttet,
   iFane,
   jaNej,
   kommendeSkoleaar,
@@ -162,5 +164,30 @@ describe("display helpers", () => {
     expect(dato(null)).toBe("—");
     expect(tidspunkt("2026-10-02T13:45:00")).toBe("02-10-2026 13:45");
     expect(tidspunkt(null)).toBe("—");
+  });
+});
+
+describe("hvorforIkkeAfsluttet", () => {
+  const sag = (over: Partial<SkolebegynderRow>) =>
+    ({ status_tekst: "Skoleplaceret", genaabnet: false, skoletilbudstype_tekst: "Optaget på distriktsskolen", krav_paa_befordring: null, ...over }) as SkolebegynderRow;
+
+  it("explains a reopened case", () => {
+    expect(hvorforIkkeAfsluttet(sag({ genaabnet: true }))).toMatch(/genåbnet/);
+  });
+
+  it("explains a henvist case waiting for befordring", () => {
+    expect(hvorforIkkeAfsluttet(sag({ skoletilbudstype_tekst: henvist }))).toMatch(/krav på befordring/);
+  });
+
+  it("says nothing once befordring is decided", () => {
+    expect(hvorforIkkeAfsluttet(sag({ skoletilbudstype_tekst: henvist, krav_paa_befordring: false }))).toBeNull();
+  });
+
+  it("says nothing about a closed case", () => {
+    expect(hvorforIkkeAfsluttet(sag({ status_tekst: "Afsluttet", genaabnet: true }))).toBeNull();
+  });
+
+  it("says nothing about a case without an offer", () => {
+    expect(hvorforIkkeAfsluttet(sag({ status_tekst: "Screening afviklet", skoletilbudstype_tekst: null }))).toBeNull();
   });
 });
