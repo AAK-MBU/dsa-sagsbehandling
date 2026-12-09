@@ -5,16 +5,17 @@ Aendringer), writes through the ORM, and status through the stored procedure
 usp_recalculate_skolebegynder_status — the same split as
 befordringssystemet's BevillingService.
 
-The status rule (agreed 2026-10-20): every status except "Afsluttet" is
-derived from the case's data by the procedure. So a write sets the data and
-then recalculates; it never sets a status directly. "Afsluttet" is the one
-status a person sets, through afslut / genaabn.
+The status rule (agreed 2026-10-20): every status is derived from the case's
+data by the procedure. So a write sets the data and then recalculates; it
+never sets a status directly. Since R18 the procedure also closes a case
+("Afsluttet") once the decision is made. Only genaabn takes a case out of
+"Afsluttet"; afslut closes a reopened case through the same rule.
 """
 
 from datetime import date
 
 from fastapi import HTTPException
-from sqlalchemy import Date, cast, func, select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.models.citizen import Sagsaktivitet, SagsaktivitetType
@@ -32,7 +33,6 @@ from app.models.skolebegynder import Skolebegynder, SkolebegynderAendring
 FAGOMRAADE_TEKST = "Skolebegynderscreeninger"
 
 STATUS_AFSLUTTET = "Afsluttet"
-STATUS_SKOLEPLACERET = "Skoleplaceret"
 # Placeholder written when a case is reopened, immediately replaced by the
 # procedure's derived status in the same transaction.
 STATUS_POTENTIEL = "Potentiel skolestarter"
@@ -49,6 +49,33 @@ _REFERENCER = {
 # The fields that together make up "the school offer" — a change to any of
 # them is logged as one skoletilbud_opdateret event.
 _SKOLETILBUD_FELTER = ("skoletilbud_matrikel_id", "skoletilbudstype_id")
+
+# The fields the closing rule reads (R18). A reopened case closes itself
+# again only once one of them changes (Q36).
+_AFGOERELSE_FELTER = (*_SKOLETILBUD_FELTER, "krav_paa_befordring")
+
+KAN_IKKE_AFSLUTTES = (
+    "Sagen kan ikke afsluttes endnu. Den skal have skoletilbud og skoletilbudstype, "
+    "og for en henvist elev skal krav på befordring være angivet."
+)
+
+
+def afgoerelse_aendres(case, data: dict) -> bool:
+    """Whether an update changes one of the fields the closing rule reads.
+
+    Args:
+        case:
+            The case as it is now (anything with the fields as attributes).
+
+        data:
+            The fields about to be written. A field sent with its current
+            value is not a change.
+    """
+
+    return any(
+        felt in data and data[felt] != getattr(case, felt)
+        for felt in _AFGOERELSE_FELTER
+    )
 
 
 class SkolebegynderService:
@@ -444,6 +471,17 @@ class SkolebegynderService:
 
             changed += 1
 
+            if row["calculated_status_text"] == STATUS_AFSLUTTET:
+                self._log_event(
+                    cases[skolebegynder_id].cpr,
+                    skolebegynder_id,
+                    type_kode="sag_afsluttet",
+                    aktivitetstype="Sag afsluttet",
+                    kommentar="Automatisk: afgørelsen er truffet",
+                    udfoert_af=udfoert_af,
+                )
+                continue
+
             self._log_event(
                 cases[skolebegynder_id].cpr,
                 skolebegynder_id,
@@ -493,6 +531,9 @@ class SkolebegynderService:
         old_skoletilbud = tuple(getattr(case, f) for f in _SKOLETILBUD_FELTER)
 
         try:
+            if case.genaabnet and afgoerelse_aendres(case, data):
+                case.genaabnet = False
+
             for key, value in data.items():
                 setattr(case, key, value)
 
@@ -578,6 +619,9 @@ class SkolebegynderService:
 
         try:
             for case in cases.values():
+                if case.genaabnet and afgoerelse_aendres(case, data):
+                    case.genaabnet = False
+
                 for key, value in data.items():
                     setattr(case, key, value)
                 case.updated_by = udfoert_af[:100]
@@ -613,35 +657,40 @@ class SkolebegynderService:
 
 
     def afslut(self, skolebegynder_id: int, udfoert_af: str = "System") -> dict:
-        """Close a case — the letter has gone out.
+        """Close a reopened case without changing its decision.
 
-        Only a case with a school offer can be closed: "Afsluttet" means the
-        decision has been sent, and there is no decision without an offer.
+        A case closes itself once the decision is made (R18), except after it
+        has been reopened (Q36). This clears the reopened mark and lets the
+        procedure decide: if the closing rule holds, the case is closed; if
+        not, nothing changes. So the rule lives in one place.
 
         Raises:
             HTTPException:
                 404 if the case does not exist; 409 if it is already closed or
-                has no school offer yet.
+                the decision is not made yet.
         """
 
         case = self._get_open_case(skolebegynder_id)
 
-        if case.status_id != self._status_id(STATUS_SKOLEPLACERET):
-            raise HTTPException(
-                status_code=409,
-                detail="Kun sager med et skoletilbud kan afsluttes.",
+        try:
+            case.genaabnet = False
+            case.updated_by = udfoert_af[:100]
+            self.db.flush()
+
+            status_rows = self._execute_recalculate_status_procedure(
+                skolebegynder_id=skolebegynder_id,
             )
 
-        # SQL Server's date, not Python's: the container clock is UTC, so
-        # date.today() would stamp yesterday on a case closed just after
-        # midnight Danish time.
-        today = cast(func.sysdatetime(), Date)
+            ny_status = next(
+                (r["calculated_status_text"] for r in status_rows
+                 if int(r["skolebegynder_id"]) == skolebegynder_id),
+                None,
+            )
 
-        try:
-            case.status_id = self._status_id(STATUS_AFSLUTTET)
-            case.status_dato = today
-            case.afsluttet_dato = today
-            case.updated_by = udfoert_af[:100]
+            # Raised inside the try, so the except below rolls the flag back.
+            if ny_status != STATUS_AFSLUTTET:
+                raise HTTPException(status_code=409, detail=KAN_IKKE_AFSLUTTES)
+
             self.db.commit()
         except Exception:
             self.db.rollback()
@@ -663,7 +712,9 @@ class SkolebegynderService:
 
         The status is not chosen here: the case is moved out of "Afsluttet"
         and the procedure derives where it belongs from its data — normally
-        back to "Skoleplaceret".
+        "Skoleplaceret". The case is marked genaabnet, so the procedure does
+        not close it again straight away; it closes itself once skoletilbud,
+        type or befordring changes, or with afslut (Q36).
 
         Raises:
             HTTPException:
@@ -685,6 +736,7 @@ class SkolebegynderService:
             # Placeholder only — the procedure overwrites it before commit.
             case.status_id = self._status_id(STATUS_POTENTIEL)
             case.afsluttet_dato = None
+            case.genaabnet = True
             case.updated_by = udfoert_af[:100]
             self.db.flush()
 

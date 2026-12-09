@@ -16,17 +16,33 @@ GO
     writing. The result set lists every case considered and whether its
     status would change.
 
-    The rule — the caseworkers' statuses (migration 002) — automatic
-    transitions, but never overriding what a person has decided:
+    The rule — the caseworkers' statuses (migration 002), closing by
+    itself since R18 (migration 009) — automatic transitions, but never
+    overriding what a person has decided:
 
-        Afsluttet           set by a caseworker; this procedure NEVER moves a
-                            case into or out of it. Reopening is deliberate.
+        Afsluttet               the decision is made:
+                                - skoletilbud_matrikel_id AND
+                                  skoletilbudstype_id are both filled, and for
+                                  "Henvist til anden skole end
+                                  distriktsskolen" krav_paa_befordring is set
+                                  (Ja or Nej) — someone has decided on
+                                  befordring (Q34);
+                                - or the type is one that needs no school:
+                                  "Skolegangsudsat", "Flyttet ud af
+                                  kommunen", "Ansøgning annulleret" (Q37).
+                                Not while genaabnet = 1: a reopened case stays
+                                open until skoletilbud, type or befordring
+                                changes, and the API clears the flag then
+                                (Q36). The procedure moves a case INTO
+                                Afsluttet (and stamps afsluttet_dato) but
+                                NEVER out of it: reopening is deliberate, done
+                                by a caseworker through genaabn.
 
         Skoleplaceret           skoletilbud_matrikel_id AND skoletilbudstype_id
-                                are both filled. Wins over the screening rules
-                                below, because a decision such as
-                                "Skolegangsudsat" or "Flyttet ud af kommunen"
-                                can be made without a screening.
+                                are both filled, but the case is not closed:
+                                a henvist case waiting for the befordring
+                                decision (Q35), or a reopened case. Wins over
+                                the screening rules below.
 
         Screening afviklet      there is a samlet_resultat from SX, other than
                                 "Ej sprogscreenet" — SX's own value for a
@@ -46,8 +62,12 @@ GO
         Potentiel skolestarter  on the etableringsliste; nothing booked yet.
 
     Because Skoleplaceret is derived, it "switches back" by itself: a
-    caseworker who clears the school offer after a change sees the case return
+    caseworker who clears the school offer on a reopened case sees it return
     to Screening afviklet on the next run, as the UI sketch asks.
+
+    The skoletilbudstype rules match on the type's text, as the statuses do
+    on theirs: renaming one of these types in dsa.Skoletilbudstype changes
+    the rule.
 
     Inactive cases (aktiv = 0) are left alone.
 
@@ -115,8 +135,25 @@ BEGIN
     FROM [dsa].[Skolebegynder] sb
     LEFT JOIN [dsa].[Status] cur
         ON cur.status_id = sb.status_id
+    LEFT JOIN [dsa].[Skoletilbudstype] stt
+        ON stt.skoletilbudstype_id = sb.skoletilbudstype_id
+    CROSS APPLY (
+        SELECT CAST(CASE
+            WHEN sb.genaabnet = 1                            THEN 0
+            WHEN stt.skoletilbudstype_tekst IN (N'Skolegangsudsat',
+                                                N'Flyttet ud af kommunen',
+                                                N'Ansøgning annulleret')
+                                                             THEN 1
+            WHEN sb.skoletilbud_matrikel_id IS NULL
+                 OR sb.skoletilbudstype_id IS NULL           THEN 0
+            WHEN stt.skoletilbudstype_tekst = N'Henvist til anden skole end distriktsskolen'
+                 AND sb.krav_paa_befordring IS NULL          THEN 0
+            ELSE                                                  1
+        END AS BIT) AS afgoerelse_truffet
+    ) regel
     CROSS APPLY (
         SELECT CASE
+            WHEN regel.afgoerelse_truffet = 1                THEN N'Afsluttet'
             WHEN sb.skoletilbud_matrikel_id IS NOT NULL
                  AND sb.skoletilbudstype_id IS NOT NULL      THEN N'Skoleplaceret'
             WHEN sb.samlet_resultat IS NOT NULL
@@ -141,8 +178,10 @@ BEGIN
         UPDATE sb
         -- updated_by is left alone: run straight after a caseworker's save,
         -- writing "System" here would erase who actually changed the case.
-        SET    sb.status_id   = cs.calculated_status_id,
-               sb.status_dato = @today
+        SET    sb.status_id      = cs.calculated_status_id,
+               sb.status_dato    = @today,
+               sb.afsluttet_dato = CASE WHEN cs.calculated_status_id = @afsluttet_status_id
+                                        THEN @today ELSE sb.afsluttet_dato END
         FROM   [dsa].[Skolebegynder] sb
         INNER JOIN #calculated_statuses cs
             ON cs.skolebegynder_id = sb.skolebegynder_id

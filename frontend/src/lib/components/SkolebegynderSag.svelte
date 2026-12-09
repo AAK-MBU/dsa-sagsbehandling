@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { invalidateAll } from "$app/navigation";
+  import { goto, invalidateAll } from "$app/navigation";
 
   import { backendFetch } from "$lib/client/backendFetch";
   import { MAX_DATE, MIN_DATE, firstInvalidDate, firstOutOfRangeDate } from "$lib/dates";
@@ -7,12 +7,14 @@
   import Felt from "$lib/components/Felt.svelte";
   import SagSektion from "$lib/components/SagSektion.svelte";
   import SagTrin from "$lib/components/SagTrin.svelte";
+  import { sagHref } from "$lib/elevsag";
   import { erEgenKommentar } from "$lib/kommentarEjer";
   import {
     EJ_SPROGSCREENET,
     dato,
     erScreenet,
     fejltekst,
+    hvorforIkkeAfsluttet,
     jaNej,
     percentil,
     skolebegyndervurderinger,
@@ -36,8 +38,9 @@
    *   2 Screening            SX: booking and result (read-only)
    *   3 Afgørelse            PUF's result, the school offer — current while
    *                          the case is "Screening afviklet"
-   *   4 Brev og afslutning   the letter, then "Afslut sag" — current once
-   *                          "Skoleplaceret"
+   *   4 Brev og afslutning   the letter — current once "Skoleplaceret". The
+   *                          case closes itself when the decision is made
+   *                          (R18); "Afslut sag" is only for a reopened case
    *
    * Shown on the student page: the "Aktiv sag" tab while open, Tidligere
    * afgørelser once closed (read-only, with "Genåbn sag"). Moved out of the
@@ -53,6 +56,7 @@
 
   $: afsluttet = sag.status_tekst === "Afsluttet";
   $: kanHandle = kanRedigere && !afsluttet;
+  $: ikkeAfsluttetGrund = hvorforIkkeAfsluttet(sag);
 
 
   // -----------------------------
@@ -138,6 +142,12 @@
         return;
       }
       const svar = await res.json();
+      // Closed by this call (a save that completed the decision, or Afslut):
+      // the case leaves "Aktiv sag", so follow it to its afgørelse.
+      if (!afsluttet && svar.status_tekst === "Afsluttet") {
+        await goto(sagHref(sag.cpr, "skolebegynder", sag.skolebegynder_id, svar.status_tekst), { invalidateAll: true });
+        return;
+      }
       besked = { type: "ok", tekst: okTekst(svar) };
       await invalidateAll();
     } finally {
@@ -176,7 +186,7 @@
   }
 
   function afslut() {
-    if (!confirm("Afslut sagen? Gør det, når afgørelsesbrevet er sendt.")) return;
+    if (!confirm("Afslut sagen uden at ændre afgørelsen?")) return;
     kald(`/skolebegynder/${sag.skolebegynder_id}/afslut`, { method: "POST" }, () => "Sagen er afsluttet.");
   }
 
@@ -300,16 +310,20 @@
             <button type="button" class="px-3 py-1.5 text-sm font-medium border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50" disabled={arbejder} on:click={startRedigering}>
               Redigér
             </button>
-            <span class="w-px h-5 bg-gray-200 mx-1"></span>
-            <button
-              type="button"
-              class="px-3 py-1.5 text-sm font-medium rounded text-white bg-dsa-700 hover:bg-dsa-800 disabled:bg-white disabled:text-gray-400 disabled:border disabled:border-gray-300 disabled:cursor-not-allowed"
-              disabled={arbejder || sag.status_tekst !== "Skoleplaceret"}
-              title={sag.status_tekst !== "Skoleplaceret" ? "Kun sager med et skoletilbud kan afsluttes" : "Afslut, når brevet er sendt"}
-              on:click={afslut}
-            >
-              Afslut sag
-            </button>
+            <!-- Cases close by themselves once the decision is made (R18);
+                 only a reopened one waits to be closed by hand. -->
+            {#if sag.genaabnet}
+              <span class="w-px h-5 bg-gray-200 mx-1"></span>
+              <button
+                type="button"
+                class="px-3 py-1.5 text-sm font-medium rounded text-white bg-dsa-700 hover:bg-dsa-800 disabled:opacity-50"
+                disabled={arbejder}
+                title="Afslut den genåbnede sag uden at ændre afgørelsen"
+                on:click={afslut}
+              >
+                Afslut sag
+              </button>
+            {/if}
           {/if}
         </div>
       {/if}
@@ -326,6 +340,8 @@
 
     {#if afsluttet}
       <p class="mx-6 mt-4 text-sm text-gray-500">Afsluttet {dato(sag.afsluttet_dato)} — genåbn sagen for at ændre den.</p>
+    {:else if ikkeAfsluttetGrund}
+      <p class="mx-6 mt-4 px-3 py-2 text-sm rounded border bg-amber-50 text-amber-900 border-amber-200">{ikkeAfsluttetGrund}</p>
     {/if}
 
     <!-- Unhandled changes to the child's data — above the steps, as they can
@@ -505,7 +521,7 @@
         <p class="sag-naeste">
           {sag.samlet_resultat === "Nærmere afklaring" && !sag.puf_screeningsresultat
             ? "Resultatet kræver nærmere afklaring — skriv afklaringen, og vælg samlet vurdering."
-            : "Vælg skoletilbud og skoletilbudstype — så bliver sagen skoleplaceret."}
+            : "Vælg skoletilbud og skoletilbudstype — så afsluttes sagen automatisk (for en henvist elev, når krav på befordring også er angivet)."}
         </p>
       {/if}
     </SagSektion>
@@ -524,9 +540,6 @@
         </Felt>
         <Felt label="Afsluttet">{dato(sag.afsluttet_dato)}</Felt>
       </div>
-      {#if kanHandle && !redigerer && aktueltTrin === 3}
-        <p class="sag-naeste">Barnet er skoleplaceret — send afgørelsesbrevet, og afslut sagen.</p>
-      {/if}
     </SagSektion>
 
 

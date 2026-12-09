@@ -18,8 +18,14 @@
      @skoleaar       Potentiel skolestarter   5 \ Ikke screenet tab (16)
                      Tid booket              11 /
                      Screening afviklet      47 \  (also its own tab)
-                     Skoleplaceret           24  > Overblik tab (85)
-                     Afsluttet               14 /
+                     Skoleplaceret            2  > Overblik tab (85)
+                     Afsluttet               36 /
+
+   Afsluttet is 14 closed by hand plus 22 the procedure closes itself in
+   step 7 because the decision is made (R18, migration 009); step 7 dates
+   those to their sagsbehandlingsdato and logs a "Sag afsluttet" for each.
+   The two left as Skoleplaceret are the henvist case with no decision on
+   befordring and a henvist case that was reopened (genaabnet).
      @skoleaar - 1   Afsluttet                8
      Ændringer       21 rows, 18 unhandled (Ændringer tab), all seven årsager
 
@@ -45,8 +51,9 @@
        tab): two open, one closed, and one PUF assessed after a Nærmere
        afklaring
      - five children "Henvist til anden skole end distriktsskolen" (the
-       Henviste elever tab): two open, one of them with no decision on
-       befordring yet, and three closed, one with no krav på befordring
+       Henviste elever tab): two open — one with no decision on befordring
+       yet, one closed and reopened, so it does not close itself (R18) —
+       and three closed, one with no krav på befordring
 
    Skoleskiftere og tilflyttere (migrations 004-007), 42 cases shaped like
    the OS2Forms submissions, fitted to the two flows in step 6e. Expected
@@ -170,6 +177,12 @@ END;
 IF OBJECT_ID(N'[dsa].[usp_recalculate_skolebegynder_status]', N'P') IS NULL
 BEGIN
     RAISERROR('STOPPET: dsa.usp_recalculate_skolebegynder_status findes ikke. Koer stored_procedures foerst.', 16, 1);
+    RETURN;
+END;
+
+IF COL_LENGTH(N'dsa.Skolebegynder', N'genaabnet') IS NULL
+BEGIN
+    RAISERROR('STOPPET: dsa.Skolebegynder mangler kolonnen genaabnet. Koer 009_skolebegynder_afslut_automatisk.sql og stored_procedures foerst.', 16, 1);
     RETURN;
 END;
 
@@ -1748,6 +1761,9 @@ SELECT sb.cpr, v.aktivitetstype, v.kommentar, v.af, v.tidspunkt, @fagomraade_sb,
 FROM (VALUES
     (N'2512204179', @skoleaar, N'skoletilbud_opdateret', N'Skoletilbud opdateret', N'Skoletilbud: Søndervangskolen (Optaget på distriktsskolen)', DATEADD(MINUTE, 600, DATEADD(DAY, -49, @nu)), N'Testsagsbehandler A'),
     (N'0904204180', @skoleaar, N'skoletilbud_opdateret', N'Skoletilbud opdateret', N'Skoletilbud: Engdalskolen (Henvist til anden skole end distriktsskolen)', DATEADD(MINUTE, 600, DATEADD(DAY, -47, @nu)), N'Testsagsbehandler A'),
+    (N'0904204180', @skoleaar, N'sag_afsluttet', N'Sag afsluttet', N'Automatisk: afgørelsen er truffet', DATEADD(MINUTE, 600, DATEADD(DAY, -47, @nu)), N'Testsagsbehandler A'),
+    (N'0904204180', @skoleaar, N'sag_genaabnet', N'Sag genåbnet', N'Status sat til Skoleplaceret', DATEADD(MINUTE, 615, DATEADD(DAY, -2, @nu)), N'Testsagsbehandler B'),
+    (N'0904204180', @skoleaar, N'kommentar', N'Kommentar', N'Forældrene spørger til befordringen – genåbnet, så den kan vurderes igen.', DATEADD(MINUTE, 616, DATEADD(DAY, -2, @nu)), N'Testsagsbehandler B'),
     (N'1910204191', @skoleaar, N'skoletilbud_opdateret', N'Skoletilbud opdateret', N'Skoletilbud: Samsøgades Skole (Optaget på ønsket skole)', DATEADD(MINUTE, 600, DATEADD(DAY, -55, @nu)), N'Testsagsbehandler A'),
     (N'1910204191', @skoleaar, N'brev_afsendt', N'Brev afsendt', N'Afgørelsesbrev sendt via Digital Post', DATEADD(MINUTE, 570, DATEADD(DAY, -10, @nu)), N'Testsagsbehandler B'),
     (N'1910204191', @skoleaar, N'sag_afsluttet', N'Sag afsluttet', NULL, DATEADD(MINUTE, 571, DATEADD(DAY, -10, @nu)), N'Testsagsbehandler B'),
@@ -2986,10 +3002,48 @@ PRINT 'Skoleskifter: fitted to the two flows (6e).';
 
 /* ------------------------------------------------------------
    7. Derive statuses — exercises the status rule
+
+   The henvist case at Engdalskolen was closed and reopened (see its
+   Sagsaktivitet above), so it stays open as Skoleplaceret (R18, Q36).
+   The other open cases with a decision are closed by the procedure, which
+   dates them today; they are re-dated to the day the offer was given, as
+   if they had closed themselves then, and get the "Sag afsluttet" event the
+   API would have logged.
 ------------------------------------------------------------ */
+
+UPDATE [dsa].[Skolebegynder]
+SET    genaabnet = 1
+WHERE  cpr = STUFF(N'0904204180', 5, 2, RIGHT(CONCAT('0', CAST(SUBSTRING(N'0904204180', 5, 2) AS INT) + @cpr_aar_skift), 2))
+  AND  skoleaar = @skoleaar;
+
+DECLARE @afsluttet_nu TABLE (skolebegynder_id INT PRIMARY KEY);
+
+INSERT INTO @afsluttet_nu (skolebegynder_id)
+SELECT skolebegynder_id FROM [dsa].[Skolebegynder] WHERE status_id <> @status_afsluttet;
 
 EXEC [dsa].[usp_recalculate_skolebegynder_status] @today = @i_dag;
 EXEC [dsa].[usp_recalculate_skoleskifter_status] @today = @i_dag;
+
+DELETE n
+FROM   @afsluttet_nu n
+JOIN   [dsa].[Skolebegynder] sb ON sb.skolebegynder_id = n.skolebegynder_id
+WHERE  sb.status_id <> @status_afsluttet;
+
+UPDATE sb
+SET    sb.afsluttet_dato = COALESCE(sb.sagsbehandlingsdato, sb.afsluttet_dato),
+       sb.status_dato    = COALESCE(sb.sagsbehandlingsdato, sb.status_dato)
+FROM   [dsa].[Skolebegynder] sb
+JOIN   @afsluttet_nu n ON n.skolebegynder_id = sb.skolebegynder_id;
+
+INSERT INTO [dsa].[Sagsaktivitet]
+    (cpr, aktivitetstype, kommentar, udfoert_af, oprettet_tidspunkt, fagomraade_id, relateret_sag_id, aktivitetstype_id)
+SELECT sb.cpr, N'Sag afsluttet', N'Automatisk: afgørelsen er truffet', N'Testsagsbehandler A',
+       DATEADD(MINUTE, 600, CAST(sb.afsluttet_dato AS datetime2)), @fagomraade_sb, sb.skolebegynder_id, t.type_id
+FROM   [dsa].[Skolebegynder] sb
+JOIN   @afsluttet_nu n ON n.skolebegynder_id = sb.skolebegynder_id
+JOIN   [dsa].[SagsaktivitetType] t ON t.type_kode = N'sag_afsluttet';
+
+PRINT CONCAT('Skolebegynder: ', @@ROWCOUNT, ' case(s) closed by the status rule (R18).');
 
 
 /* ------------------------------------------------------------

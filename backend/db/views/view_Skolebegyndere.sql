@@ -33,6 +33,10 @@ GO
     plus the current period of each Elev_* history table. Depends on it and
     on view_Skoler: create those first.
 
+    genaabnet (migration 009) is 1 on a reopened case, which does not close
+    itself until skoletilbud, type or befordring changes (R18) — the case
+    page says so.
+
     navne_adresse_beskyttelse is passed through, not acted on. Deciding what a
     protected child's row may show is the application's job, and it must be
     done before this view reaches a screen.
@@ -102,6 +106,7 @@ SELECT
     sb.bemaerkning,
     sb.sagsbehandlingsdato,
     sb.afsluttet_dato,
+    sb.genaabnet,
 
     -- Derived
     CAST(CASE

@@ -80,6 +80,9 @@ class SkolebegynderOverviewRecord(BaseModel):
     bemaerkning: str | None = None
     sagsbehandlingsdato: date | None = None
     afsluttet_dato: date | None = None
+    # A reopened case, which does not close itself until skoletilbud, type
+    # or befordring changes (R18, Q36).
+    genaabnet: bool = False
 
     skoler_afviger: bool
     aabne_aendringer: int
