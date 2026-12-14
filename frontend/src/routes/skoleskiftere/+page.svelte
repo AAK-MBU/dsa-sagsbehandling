@@ -1,11 +1,15 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { onMount } from "svelte";
+
+  import { goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/stores";
 
+  import { backendFetch } from "$lib/client/backendFetch";
   import DataTable, { type DataTableColumn } from "$lib/components/DataTable.svelte";
+  import Kolonnevaelger from "$lib/components/Kolonnevaelger.svelte";
   import ReadOnlyNotice from "$lib/components/ReadOnlyNotice.svelte";
   import { esc } from "$lib/html";
-  import { dato, skoleaarTekst } from "$lib/skolebegynder";
+  import { dato, fejltekst, skoleaarTekst, type Lookups } from "$lib/skolebegynder";
   import {
     FANER,
     VENTETID_GRAENSE,
@@ -21,12 +25,15 @@
    * Skoleskiftere og tilflyttere — the overview (draft).
    *
    * From the sketch: the two kinds side by side as tabs, and the cases with
-   * PPR with how long they have been there. Read-only for now — the case is worked on its own page; the
-   * area has no mass handling like skolebegyndere.
+   * PPR with how long they have been there. The case is worked on its own
+   * page; the area has no mass handling like skolebegyndere. The one field
+   * set here is the caseworker (R28, Q90), saved as soon as it is picked.
    */
   export let data;
 
   $: sager = data.sager as SkoleskifterRow[];
+  $: lookups = data.lookups as Lookups;
+  $: kanRedigere = data.user?.can_edit === true;
   $: fane = faneFraQuery($page.url.searchParams.get("fane"));
 
   // The table remembers its filters per tab.
@@ -45,7 +52,9 @@
   const chip = (tekst: string, klasse: string, title = "") =>
     `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${klasse}"${title ? ` title="${esc(title)}"` : ""}>${esc(tekst)}</span>`;
 
-  const alleKolonner = [
+  $: sagsbehandlerValg = lookups.sagsbehandlere.map((o) => ({ value: o.id, label: o.label }));
+
+  $: alleKolonner = [
     {
       key: "navn",
       label: "Navn",
@@ -62,6 +71,18 @@
       }
     },
     { key: "variant", label: "Type", filterType: "select", multiSelect: true, render: (r: SkoleskifterRow) => ombryd(esc(r.variant), 7) },
+    // Q90: set here as well as on the case. Read-only on a closed case, as
+    // the API refuses to change one.
+    {
+      key: "sagsbehandler_id",
+      label: "Sagsbehandler",
+      filterType: "select",
+      multiSelect: true,
+      editable: true,
+      selectOptions: sagsbehandlerValg,
+      filterValues: (r: SkoleskifterRow) => [r.sagsbehandler_tekst ?? ""],
+      render: (r: SkoleskifterRow) => ombryd(esc(r.sagsbehandler_tekst ?? ""))
+    },
     // Straight from the parents (modtagelsesklasse) or through the school's form.
     { key: "indgang", label: "Indgang", filterType: "select", multiSelect: true, render: (r: SkoleskifterRow) => ombryd(esc(r.indgang), 8) },
     {
@@ -96,15 +117,96 @@
     { key: "esdh_noegle", class: FAST, label: "SagsID", filterType: "text", render: (r: SkoleskifterRow) => (r.esdh_noegle ? `<span class="font-mono text-[12px]">${esc(r.esdh_noegle)}</span>` : "") }
   ] satisfies DataTableColumn[];
 
-  // Columns per tab: what the work in that tab needs.
-  const KOLONNER: Record<Fane, string[]> = {
-    skoleskiftere: ["navn", "variant", "indgang", "status_tekst", "klassetrin_ansoegning", "nuvaerende_skole", "oensket_skole", "skoleaar", "modtaget_tidspunkt", "ventetid_dage", "esdh_noegle"],
-    tilflyttere: ["navn", "indgang", "status_tekst", "klassetrin_ansoegning", "nuvaerende_skole", "oensket_skole", "skoleaar", "modtaget_tidspunkt", "ventetid_dage", "esdh_noegle"],
-    "hos-ppr": ["navn", "variant", "klassetrin_ansoegning", "oensket_skole", "modtaget_tidspunkt", "dage_hos_ppr", "esdh_noegle"],
-    afsluttede: ["navn", "variant", "klassetrin_ansoegning", "oensket_skole", "skoletilbud_matrikel", "skoletilbudstype_tekst", "modtaget_tidspunkt", "ventetid_dage", "esdh_noegle"]
+  // -----------------------------
+  // Column chooser (R28, as on skolebegynder) — per tab, remembered in this
+  // browser
+  // -----------------------------
+
+  // Each tab's default: what the work in that tab needs. "Eksterne skift og
+  // tilflyttere" shows the type, as it holds both Tilflytter and Skoleskift
+  // eksternt (Q89). In the order the grid shows them.
+  const STANDARD_KOLONNER: Record<Fane, string[]> = {
+    skoleskiftere: ["navn", "sagsbehandler_id", "indgang", "status_tekst", "klassetrin_ansoegning", "nuvaerende_skole", "oensket_skole", "skoleaar", "modtaget_tidspunkt", "ventetid_dage", "esdh_noegle"],
+    tilflyttere: ["navn", "variant", "sagsbehandler_id", "indgang", "status_tekst", "klassetrin_ansoegning", "nuvaerende_skole", "oensket_skole", "skoleaar", "modtaget_tidspunkt", "ventetid_dage", "esdh_noegle"],
+    "hos-ppr": ["navn", "variant", "sagsbehandler_id", "klassetrin_ansoegning", "oensket_skole", "modtaget_tidspunkt", "dage_hos_ppr", "esdh_noegle"],
+    afsluttede: ["navn", "variant", "sagsbehandler_id", "klassetrin_ansoegning", "oensket_skole", "skoletilbud_matrikel", "skoletilbudstype_tekst", "modtaget_tidspunkt", "ventetid_dage", "esdh_noegle"]
   };
 
-  $: kolonner = alleKolonner.filter((k) => KOLONNER[fane].includes(k.key));
+  // Navn stays first: it is the column that stays in view when the grid
+  // scrolls sideways.
+  const fastekolonner = ["navn"];
+
+  // Bump the version when a default changes, so choices saved against the
+  // old default do not hide the new one.
+  const KOLONNE_NOEGLE = "dsa.skoleskiftere.kolonner.v1";
+
+  let synlige: Record<string, string[]> = { ...STANDARD_KOLONNER };
+
+  // Read after mount: the server renders the defaults. Storage can be
+  // missing or refuse; the defaults then stay. Only lists are taken.
+  onMount(() => {
+    try {
+      const gemt = JSON.parse(localStorage.getItem(KOLONNE_NOEGLE) ?? "null");
+      if (gemt && typeof gemt === "object") {
+        const lister = Object.entries(gemt).filter(
+          (e): e is [string, string[]] => Array.isArray(e[1]) && e[1].every((k) => typeof k === "string")
+        );
+        synlige = { ...synlige, ...Object.fromEntries(lister) };
+      }
+    } catch {
+      // ignore
+    }
+  });
+
+  function saetkolonner(ny: string[]) {
+    synlige = { ...synlige, [fane]: ny };
+    try {
+      localStorage.setItem(KOLONNE_NOEGLE, JSON.stringify(synlige));
+    } catch {
+      // ignore
+    }
+  }
+
+  // The tab's shown columns, in the order chosen; keys of columns that no
+  // longer exist are skipped.
+  $: valgteliste = synlige[fane] ?? STANDARD_KOLONNER[fane];
+  $: kolonner = valgteliste
+    .map((key) => alleKolonner.find((k) => k.key === key))
+    .filter((k): k is (typeof alleKolonner)[number] => k !== undefined);
+
+
+  // -----------------------------
+  // Sagsbehandler, saved when picked (Q90)
+  // -----------------------------
+
+  // The pick shows in the grid while it is saved (the cell turns amber);
+  // after the save the reloaded row shows it.
+  let gemmer: Record<number, Record<string, any>> = {};
+  let besked: { type: "ok" | "fejl"; tekst: string } | null = null;
+
+  async function aendrCelle(row: SkoleskifterRow, key: string, value: any) {
+    if (key !== "sagsbehandler_id" || value === row.sagsbehandler_id) return;
+    const id = row.skoleskifter_id;
+    gemmer = { ...gemmer, [id]: { sagsbehandler_id: value } };
+    besked = null;
+
+    try {
+      const res = await backendFetch(`/skoleskifter/${id}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sagsbehandler_id: value })
+      });
+      if (!res.ok) {
+        besked = { type: "fejl", tekst: `Sagsbehandleren for ${row.navn ?? "sagen"} blev ikke gemt: ${await fejltekst(res)}` };
+      }
+      await invalidateAll();
+    } catch {
+      besked = { type: "fejl", tekst: "Sagsbehandleren blev ikke gemt. Prøv igen." };
+    } finally {
+      const { [id]: _, ...rest } = gemmer;
+      gemmer = rest;
+    }
+  }
 
   let filteredCount = 0;
 </script>
@@ -146,7 +248,29 @@
     {/each}
   </div>
 
-  <p class="text-[13px] text-gray-500 mb-3">Viser {filteredCount} af {faneSager.length} sager</p>
+  {#if besked}
+    <div
+      class="mb-4 px-4 py-2.5 rounded-lg text-sm flex items-start justify-between gap-4 {besked.type === 'ok'
+        ? 'bg-emerald-50 text-emerald-800 border border-emerald-100'
+        : 'bg-red-50 text-red-800 border border-red-100'}"
+      role={besked.type === "fejl" ? "alert" : "status"}
+    >
+      <span>{besked.tekst}</span>
+      <button type="button" class="text-xs font-medium hover:underline" on:click={() => (besked = null)}>Luk</button>
+    </div>
+  {/if}
+
+  <!-- Toolbar: count, column chooser -->
+  <div class="flex items-center justify-between gap-4 mb-3 flex-wrap">
+    <p class="text-[13px] text-gray-500">Viser {filteredCount} af {faneSager.length} sager</p>
+    <Kolonnevaelger
+      alle={alleKolonner}
+      valgte={valgteliste}
+      standard={STANDARD_KOLONNER[fane]}
+      faste={fastekolonner}
+      onchange={saetkolonner}
+    />
+  </div>
 
   <div class="rounded-2xl overflow-hidden kort">
     <DataTable
@@ -158,6 +282,10 @@
       stickyheader
       storagekey={filterkey}
       bind:filteredCount
+      alwaysEditable={kanRedigere}
+      drafts={gemmer}
+      isRowEditable={(row) => row.status_tekst !== "Afsluttet"}
+      onCellChange={aendrCelle}
       emptyMessage="Ingen sager i denne fane"
     />
   </div>
