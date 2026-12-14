@@ -173,13 +173,14 @@ export const VENTETID_GRAENSE = 14;
 export type Fane = "skoleskiftere" | "tilflyttere" | "hos-ppr" | "afsluttede";
 
 // The two flows first, then the cases with PPR ("hvor lang tid sagen har
-// ligget hos PPR"). Closed cases last. R28 (Q89, Q99): the first two tabs
+// ligget hos PPR"). Closed cases last. R28 (Q89, Q100): the first two tabs
 // follow the flows, so "Skoleskift eksternt" (PUF screens the child, as for
-// a tilflytter) is with the tilflyttere. The ids are the old ones, so links
+// a tilflytter) is with the tilflyttere, and the names say which types each
+// holds. The ids are the old ones, so links
 // and the filters remembered per tab keep working.
 export const FANER: { id: Fane; label: string }[] = [
-  { id: "skoleskiftere", label: "Skoleskift (intern)" },
-  { id: "tilflyttere", label: "Tilflytter (ekstern)" },
+  { id: "skoleskiftere", label: "Interne skift" },
+  { id: "tilflyttere", label: "Eksterne skift og tilflyttere" },
   { id: "hos-ppr", label: "Hos PPR" },
   { id: "afsluttede", label: "Afsluttede" }
 ];

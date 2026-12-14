@@ -122,8 +122,8 @@
   // browser
   // -----------------------------
 
-  // Each tab's default: what the work in that tab needs. Tilflytter
-  // (ekstern) shows the type, as it holds both Tilflytter and Skoleskift
+  // Each tab's default: what the work in that tab needs. "Eksterne skift og
+  // tilflyttere" shows the type, as it holds both Tilflytter and Skoleskift
   // eksternt (Q89). In the order the grid shows them.
   const STANDARD_KOLONNER: Record<Fane, string[]> = {
     skoleskiftere: ["navn", "sagsbehandler_id", "indgang", "status_tekst", "klassetrin_ansoegning", "nuvaerende_skole", "oensket_skole", "skoleaar", "modtaget_tidspunkt", "ventetid_dage", "esdh_noegle"],

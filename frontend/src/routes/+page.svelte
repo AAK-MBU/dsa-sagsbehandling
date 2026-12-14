@@ -45,8 +45,8 @@
         ...(ss.ventet_laenge > 0
           ? [{ antal: ss.ventet_laenge, tekst: "har ventet over 14 dage", href: "/skoleskiftere", advarsel: true }]
           : []),
-        { antal: ss.skoleskiftere, tekst: "åbne interne skoleskift", href: "/skoleskiftere?fane=skoleskiftere" },
-        { antal: ss.tilflyttere, tekst: "åbne tilflyttere og eksterne skift", href: "/skoleskiftere?fane=tilflyttere" },
+        { antal: ss.skoleskiftere, tekst: "åbne interne skift", href: "/skoleskiftere?fane=skoleskiftere" },
+        { antal: ss.tilflyttere, tekst: "åbne eksterne skift og tilflyttere", href: "/skoleskiftere?fane=tilflyttere" },
         { antal: ss.hos_ppr, tekst: "hos PPR", href: "/skoleskiftere?fane=hos-ppr" }
       ],
       statistik: ss ? `${ss.nye} nye · ${ss.afsluttet} afsluttet` : "",
