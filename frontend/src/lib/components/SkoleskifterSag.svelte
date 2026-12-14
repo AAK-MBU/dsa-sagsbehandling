@@ -197,6 +197,8 @@
     dato_indkaldelse_screening: "Indkaldt til screening",
     screeningsdato: "Screening gennemført",
     dato_kontakt_skole: "Kontaktet",
+    // The day the offer is sent (Q101): the case closes on it (R32).
+    dato_skoletilbud: "Dato for skoletilbud",
     optagelsesbrev_sendt: "Optagelsesbrev",
     sprogstoettebrev_sendt: "Brev om sprogstøtte",
     partshoeringsbrev_sendt: "Partshøringsbrev"
@@ -676,7 +678,7 @@
             {:else}{vis(sag.skoletilbudstype_tekst)}{/if}
           </Felt>
           <Felt label="Dato for skoletilbud">
-            {#if redigerer}<DateInput min={MIN_DATE} max={MAX_DATE} class={input} bind:value={form.dato_skoletilbud} />
+            {#if redigerer}<DateInput min={MIN_DATE} max={iDag} class={input} bind:value={form.dato_skoletilbud} />
             {:else}{dato(sag.dato_skoletilbud)}{/if}
           </Felt>
           <Felt label="Klassetrin / spor">
@@ -703,17 +705,17 @@
         {#if kanHandle && !redigerer && aktueltTrin === 2}
           <p class="sag-naeste">
             {#if sag.samlet_resultat === ALDERSSVARENDE}
-              Alderssvarende dansk: giv skoletilbuddet, send optagelsesbrev til skole og forældre, og afslut sagen.
+              Alderssvarende dansk: send optagelsesbrev til skole og forældre, og registrér skoletilbuddet og brevet i samme gemning. Sagen afsluttes, når skoletilbuddet er gemt.
             {:else if sag.ledig_plads === null}
               Sprogstøttebehov: afklar, om der er ledig plads på den ønskede skole.
             {:else if sag.ledig_plads}
-              Ledig plads: eleven optages — registrér skoletilbuddet, og send brev til forældrene.
+              Ledig plads: eleven optages — send brev til forældrene, og registrér skoletilbuddet og brevet i samme gemning. Sagen afsluttes, når skoletilbuddet er gemt.
             {:else if !sag.kontaktet_skole_matrikel_id}
               Ingen ledig plads: find et alternativt skoletilbud, og registrér hvilken skole der er kontaktet.
             {:else if !sag.partshoeringsbrev_sendt}
               Skolen har {SVARFRIST_DAGE} dage til at svare — send derefter partshøringsbrev til forældrene.
             {:else}
-              Partshøring sendt — registrér det endelige skoletilbud.
+              Partshøring sendt — registrér det endelige skoletilbud. Sagen afsluttes, når det er gemt.
             {/if}
           </p>
         {/if}
@@ -735,8 +737,10 @@
             {:else}{sendt(sag.partshoeringsbrev_sendt)}{/if}
           </Felt>
         </div>
+        <!-- An open case with an offer is a reopened one: the offer closes
+             the case as soon as it is saved (R32). -->
         {#if kanHandle && !redigerer && aktueltTrin === 3}
-          <p class="sag-naeste">Skoletilbuddet er givet — sagen afsluttes automatisk dagen efter datoen for skoletilbud, eller afslut den nu.</p>
+          <p class="sag-naeste">Sagen er genåbnet og afsluttes ikke automatisk, før skoletilbud, skoletilbudstype eller dato for skoletilbud ændres. Er afgørelsen uændret, så afslut sagen selv.</p>
         {/if}
       </SagSektion>
 
