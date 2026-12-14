@@ -111,12 +111,18 @@
                             child lived in Aarhus, so a child who came after
                             school start has none. Every fifth child changed
                             børnehave half way.
+     Elev_Sprogvurdering    (migration 011) Hjernen og Hjertet: the
+                            sprogvurdering at about 3 years, and for every
+                            second child the one at about 5 too. Only while
+                            the child lived in Aarhus and not in the future;
+                            every seventh child was never assessed. Mostly
+                            "Generel indsats", some "Fokuseret" and "Særlig".
 
    Statuses are not hand-set except Afsluttet: the cases are inserted as
    "Potentiel skolestarter" and usp_recalculate_skolebegynder_status derives the rest,
    so this file also exercises the status rule.
 
-   Requires migrations 001-008, seed_lookup_data.sql (including
+   Requires migrations 001-011, seed_lookup_data.sql (including
    Skolematrikel) and the stored procedures. The preview in step 8 reads the
    tables, not the views, so it works whichever version of the views is in
    place.
@@ -206,6 +212,12 @@ BEGIN
     RETURN;
 END;
 
+IF OBJECT_ID(N'[dsa].[Elev_Sprogvurdering]', N'U') IS NULL
+BEGIN
+    RAISERROR('STOPPET: databasen mangler migration 011 (Elev_Sprogvurdering). Koer 011_elev_sprogvurdering.sql foerst.', 16, 1);
+    RETURN;
+END;
+
 
 BEGIN TRANSACTION;
 
@@ -224,6 +236,7 @@ DELETE FROM [dsa].[Elev_PPR];
 DELETE FROM [dsa].[Elev_Sprogstoettebehov];
 DELETE FROM [dsa].[Elev_Skolehistorik];
 DELETE FROM [dsa].[Elev_Dagtilbudshistorik];
+DELETE FROM [dsa].[Elev_Sprogvurdering];
 DELETE FROM [dsa].[Foraelder];
 DELETE FROM [dsa].[Elev];
 DELETE FROM [dsa].[Adresse];
@@ -2588,6 +2601,33 @@ WHERE  (p.til IS NULL OR x.fra <= p.til)
 PRINT CONCAT('Elev_Dagtilbudshistorik: ', @@ROWCOUNT, ' row(s).');
 
 
+-- --- Elev_Sprogvurdering (migration 011) -------------------------------------
+
+-- Hjernen og Hjertet's sprogvurderinger: at about 3 years (36-40 months),
+-- and for every second child at about 5 (60-63 months). Only while the child
+-- lived in Aarhus and not in the future, so a newly arrived child has none;
+-- every seventh child was never assessed. The result, from n and the age:
+-- mostly "Generel indsats", one in six "Fokuseret", one in six "Særlig".
+INSERT INTO [dsa].[Elev_Sprogvurdering] (cpr, kilde, dato, materiale, resultat)
+SELECT e.cpr,
+       N'Hjernen og Hjertet',
+       v.dato,
+       v.materiale,
+       CHOOSE((e.n + v.alder) % 6 + 1, N'Generel indsats', N'Generel indsats', N'Generel indsats',
+              N'Generel indsats', N'Fokuseret indsats', N'Særlig indsats')
+FROM   #elev_info e
+CROSS APPLY (VALUES
+    (3, DATEADD(MONTH, 36 + e.n % 5, e.foedt), N'Sprogvurdering 3 år'),
+    (5, DATEADD(MONTH, 60 + e.n % 4, e.foedt), N'Sprogvurdering 5 år')
+) AS v (alder, dato, materiale)
+WHERE  e.n % 7 <> 3
+  AND  (v.alder = 3 OR e.n % 2 = 0)
+  AND  v.dato >= COALESCE(e.i_aarhus_fra, e.foedt)
+  AND  v.dato <= @i_dag;
+
+PRINT CONCAT('Elev_Sprogvurdering: ', @@ROWCOUNT, ' row(s).');
+
+
 -- --- Elev_Sprogstoettebehov --------------------------------------------------
 
 -- Open: the skolebegynder screening found a need (from the decision), the
@@ -3072,7 +3112,8 @@ UNION ALL SELECT N'Elev_Modersmaal', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHE
 UNION ALL SELECT N'Elev_Sprogstoettebehov', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHEN slutdato = '99991231' THEN 1 ELSE 0 END) FROM [dsa].[Elev_Sprogstoettebehov]
 UNION ALL SELECT N'Elev_PPR', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHEN slutdato = '99991231' THEN 1 ELSE 0 END) FROM [dsa].[Elev_PPR]
 UNION ALL SELECT N'Elev_Indrejse', COUNT(*), COUNT(DISTINCT cpr), NULL FROM [dsa].[Elev_Indrejse]
-UNION ALL SELECT N'Elev_Dagtilbudshistorik', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHEN gyldig_til IS NULL THEN 1 ELSE 0 END) FROM [dsa].[Elev_Dagtilbudshistorik];
+UNION ALL SELECT N'Elev_Dagtilbudshistorik', COUNT(*), COUNT(DISTINCT cpr), SUM(CASE WHEN gyldig_til IS NULL THEN 1 ELSE 0 END) FROM [dsa].[Elev_Dagtilbudshistorik]
+UNION ALL SELECT N'Elev_Sprogvurdering', COUNT(*), COUNT(DISTINCT cpr), NULL FROM [dsa].[Elev_Sprogvurdering];
 
 -- A few whole histories: a 4th grader who changed school after 1. klasse,
 -- a 7th grader moving here from Silkeborg, a newly arrived 2nd grader in
