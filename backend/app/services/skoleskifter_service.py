@@ -46,6 +46,12 @@ _REFERENCER = {
 _SKOLETILBUD_FELTER = ("skoletilbud_matrikel_id", "skoletilbudstype_id", "dato_skoletilbud")
 
 
+def sagsbehandler_kommentar(gammel: str | None, ny: str | None) -> str:
+    """The Sagsforløb text for a change of caseworker (R28, Q90)."""
+
+    return f"Fra {gammel or 'ingen'} til {ny or 'ingen'}"
+
+
 class SkoleskifterService:
     """Service class for skoleskifter cases.
 
@@ -271,6 +277,13 @@ class SkoleskifterService:
                 raise HTTPException(status_code=400, detail=f"Ugyldig {label}: {value}")
 
 
+    def _sagsbehandler_navn(self, sagsbehandler_id: int | None) -> str | None:
+        if sagsbehandler_id is None:
+            return None
+        sagsbehandler = self.db.get(Sagsbehandler, sagsbehandler_id)
+        return sagsbehandler.sagsbehandler_tekst if sagsbehandler else None
+
+
     def _status_text(self, status_id: int) -> str | None:
         return self.db.execute(
             select(Status.status_tekst).where(Status.status_id == status_id)
@@ -298,6 +311,7 @@ class SkoleskifterService:
         manuel_status = data.pop("manuel_status", None)
         old_status = case.status_id
         old_skoletilbud = tuple(getattr(case, f) for f in _SKOLETILBUD_FELTER)
+        old_sagsbehandler_id = case.sagsbehandler_id
 
         try:
             for key, value in data.items():
@@ -330,6 +344,18 @@ class SkoleskifterService:
                 kommentar=(
                     f"Skoletilbud: {matrikel.matrikel_navn if matrikel else '—'} "
                     f"({tilbudstype.skoletilbudstype_tekst if tilbudstype else '—'})"
+                ),
+                udfoert_af=udfoert_af,
+            )
+
+        if case.sagsbehandler_id != old_sagsbehandler_id:
+            self._log_event(
+                case,
+                type_kode="sagsbehandler_skiftet",
+                aktivitetstype="Sagsbehandler skiftet",
+                kommentar=sagsbehandler_kommentar(
+                    self._sagsbehandler_navn(old_sagsbehandler_id),
+                    self._sagsbehandler_navn(case.sagsbehandler_id),
                 ),
                 udfoert_af=udfoert_af,
             )

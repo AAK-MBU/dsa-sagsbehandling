@@ -256,7 +256,7 @@ FROM (VALUES
 PRINT CONCAT('Aendringsaarsag: ', @@ROWCOUNT, ' row(s) inserted.');
 
 
--- SagsaktivitetType  (9 rows)
+-- SagsaktivitetType  (10 rows)
 --
 -- The event kinds in a case's sagsforløb. The application writes type_kode;
 -- the frontend styles and groups on the code rather than the Danish text, as
@@ -271,6 +271,7 @@ FROM (VALUES
     (N'sag_afsluttet'),
     (N'sag_genaabnet'),
     (N'sag_oprettet'),
+    (N'sagsbehandler_skiftet'),
     (N'skoletilbud_opdateret'),
     (N'status_opdateret')
 ) AS v (type_kode);
