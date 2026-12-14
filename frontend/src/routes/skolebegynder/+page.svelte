@@ -10,6 +10,7 @@
   import { sagHref } from "$lib/elevsag";
   import { esc } from "$lib/html";
   import { flytkolonne, kanflytte, ordnet, skiftkolonne } from "$lib/kolonnevaelger";
+  import { lukudenfor } from "$lib/lukudenfor";
   import {
     FANER,
     aarFraQuery,
@@ -818,10 +819,12 @@
           {/if}
         </p>
 
-        <div class="relative">
+        <!-- Closes on its button, a press outside it or Escape (R31). -->
+        <div class="relative" use:lukudenfor={() => (visKolonnevaelger = false)}>
           <button
             type="button"
             class="px-3 py-1.5 rounded-full text-[13px] font-medium bg-white border border-dsa-200 text-dsa-800 hover:bg-dsa-50"
+            aria-expanded={visKolonnevaelger}
             on:click={() => (visKolonnevaelger = !visKolonnevaelger)}
           >
             Kolonner ({kolonner.length})
