@@ -9,6 +9,8 @@
   import SagTrin from "$lib/components/SagTrin.svelte";
   import { sagHref } from "$lib/elevsag";
   import { erEgenKommentar } from "$lib/kommentarEjer";
+  import SagsforloebFilter from "$lib/components/SagsforloebFilter.svelte";
+  import { filtrersagsforloeb, tomtekst, type SagsforloebValg } from "$lib/sagsforloeb";
   import {
     EJ_SPROGSCREENET,
     dato,
@@ -53,6 +55,10 @@
   export let kanRedigere = false;
   export let fagomraadeId: number | null = null;
   export let brugerNavn: string | null = null;
+
+  // R25: which part of Sagsforløb is shown.
+  let sagsforloebvalg: SagsforloebValg = "alt";
+  $: vistsagsforloeb = filtrersagsforloeb(sagsforloeb, sagsforloebvalg);
 
   $: afsluttet = sag.status_tekst === "Afsluttet";
   $: kanHandle = kanRedigere && !afsluttet;
@@ -561,18 +567,19 @@
        page, the name bar. The list scrolls inside a box that never reaches
        past the bottom of the window. -->
   <aside class="rounded-lg overflow-hidden kort xl:sticky xl:top-(--fast-top)">
-    <div class="px-5 py-3 border-b border-gray-100">
+    <div class="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Sagsforløb</h3>
+      <SagsforloebFilter bind:valg={sagsforloebvalg} />
     </div>
     <form class="px-5 pt-4 flex gap-2" on:submit|preventDefault={tilfoejKommentar}>
       <input class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm" placeholder="Skriv en kommentar…" bind:value={kommentar} disabled={arbejder} />
       <button type="submit" class="px-3 py-1.5 text-sm font-medium border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-40" disabled={arbejder || !kommentar.trim()}>Tilføj</button>
     </form>
-    {#if sagsforloeb.length === 0}
-      <p class="px-5 py-4 text-sm text-gray-500">Ingen hændelser endnu.</p>
+    {#if vistsagsforloeb.length === 0}
+      <p class="px-5 py-4 text-sm text-gray-500">{tomtekst(sagsforloebvalg)}</p>
     {:else}
       <ol class="px-5 py-4 space-y-3 max-h-[70vh] xl:max-h-[calc(100vh-var(--fast-top)-9rem)] overflow-y-auto">
-        {#each sagsforloeb as a (a.aktivitet_id)}
+        {#each vistsagsforloeb as a (a.aktivitet_id)}
           <li class="flex gap-2 text-[13px]">
             <div class="flex-1">
               <p><span class="font-semibold {a.type_kode === 'kommentar' ? 'text-dsa-800' : 'text-gray-800'}">{a.aktivitetstype}</span></p>

@@ -7,6 +7,8 @@
   import Felt from "$lib/components/Felt.svelte";
   import SagSektion from "$lib/components/SagSektion.svelte";
   import SagTrin from "$lib/components/SagTrin.svelte";
+  import SagsforloebFilter from "$lib/components/SagsforloebFilter.svelte";
+  import { filtrersagsforloeb, tomtekst, type SagsforloebValg } from "$lib/sagsforloeb";
   import { erAabenPeriode } from "$lib/elevsag";
   import { dato, fejltekst, PUF_RESULTATER, skoleaarTekst, tidspunkt, type Lookups } from "$lib/skolebegynder";
   import {
@@ -49,6 +51,10 @@
   export let sprogstoette: { startdato: string; slutdato: string | null }[] = [];
   /** A period covering today — the student card's "Sprogstøttebehov". */
   export let sprogstoettebehovNu = false;
+
+  // R25: which part of Sagsforløb is shown.
+  let sagsforloebvalg: SagsforloebValg = "alt";
+  $: vistsagsforloeb = filtrersagsforloeb(sagsforloeb, sagsforloebvalg);
 
   $: afsluttet = sag.status_tekst === AFSLUTTET;
   $: intern = sag.forloeb === "Intern";
@@ -778,18 +784,19 @@
        page, the name bar. The list scrolls inside a box that never reaches
        past the bottom of the window. -->
   <aside class="rounded-lg overflow-hidden kort xl:sticky xl:top-(--fast-top)">
-    <div class="px-5 py-3 border-b border-gray-100">
+    <div class="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Sagsforløb</h3>
+      <SagsforloebFilter bind:valg={sagsforloebvalg} />
     </div>
     <form class="px-5 pt-4 flex gap-2" on:submit|preventDefault={tilfoejKommentar}>
-      <input class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm" placeholder="Skriv en bemærkning…" bind:value={kommentar} disabled={arbejder} />
+      <input class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm" placeholder="Skriv en kommentar…" bind:value={kommentar} disabled={arbejder} />
       <button type="submit" class="px-3 py-1.5 text-sm font-medium border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-40" disabled={arbejder || !kommentar.trim()}>Tilføj</button>
     </form>
-    {#if sagsforloeb.length === 0}
-      <p class="px-5 py-4 text-sm text-gray-500">Ingen hændelser endnu.</p>
+    {#if vistsagsforloeb.length === 0}
+      <p class="px-5 py-4 text-sm text-gray-500">{tomtekst(sagsforloebvalg)}</p>
     {:else}
       <ol class="px-5 py-4 space-y-3 max-h-[70vh] xl:max-h-[calc(100vh-var(--fast-top)-9rem)] overflow-y-auto">
-        {#each sagsforloeb as a (a.aktivitet_id)}
+        {#each vistsagsforloeb as a (a.aktivitet_id)}
           <li class="text-[13px]">
             <p><span class="font-semibold text-gray-800">{a.aktivitetstype}</span></p>
             <p class="text-[11px] text-gray-500">{tidspunkt(a.oprettet_tidspunkt)} · {a.udfoert_af ?? "—"}</p>
