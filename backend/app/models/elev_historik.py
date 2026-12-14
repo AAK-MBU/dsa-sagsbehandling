@@ -10,12 +10,16 @@ only the person.
     Elev_PPR                periods known by PPR
     Elev_Indrejse           first and latest arrival in Denmark (some children)
     Elev_Dagtilbudshistorik dagtilbud, afdeling and type (migration 008)
+    Elev_Sprogvurdering     earlier language assessments, e.g. from Hjernen
+                            og Hjertet (migration 011); one row per
+                            assessment, not a period
 
 Not lookup tables: each row is a fact about one child, not a shared value
 that cases point at.
 
 Filled from LIS only (Elev_Dagtilbudshistorik: KMD I2 via LIS, by a SAS
-job); the backend does not write them. The open-ended period
+job; Elev_Sprogvurdering: Hjernen og Hjertet, by a SAS job); the backend
+does not write them. The open-ended period
 is the current one — gyldig_til NULL in Elev_Skolehistorik and
 Elev_Dagtilbudshistorik, 9999-12-31 (AABEN) in the others — and view_Elev_Aktuel puts those back beside the
 person under Elev's old column names, which is how the services read them.
@@ -175,3 +179,36 @@ class ElevIndrejse(Base):
     )
     foerste_indrejse: Mapped[date] = mapped_column(Date, nullable=False)
     seneste_indrejse: Mapped[date] = mapped_column(Date, nullable=False)
+
+
+class ElevSprogvurdering(Base):
+    """An earlier language assessment of a child (R30, migration 011).
+
+    One row per assessment: from Hjernen og Hjertet for now (kilde), filled
+    by a SAS job. DSA's own screenings stay in Skolebegynder and Skoleskifter;
+    the student page shows both.
+    """
+
+    __tablename__ = "Elev_Sprogvurdering"
+    __table_args__ = {"schema": DB_SCHEMA}
+
+    sprogvurdering_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+
+    cpr: Mapped[str] = mapped_column(
+        String(10),
+        ForeignKey(f"{DB_SCHEMA}.Elev.cpr"),
+        nullable=False,
+    )
+
+    kilde: Mapped[str] = mapped_column(Unicode(50), nullable=False)
+    dato: Mapped[date] = mapped_column(Date, nullable=False)
+    # e.g. "Sprogvurdering 3 år"
+    materiale: Mapped[str | None] = mapped_column(Unicode(100), nullable=True)
+    # e.g. "Generel indsats", "Fokuseret indsats", "Særlig indsats"
+    resultat: Mapped[str | None] = mapped_column(Unicode(100), nullable=True)
+
+    oprettet_tidspunkt: Mapped[datetime] = mapped_column(
+        DATETIME2,
+        nullable=False,
+        server_default=text("sysdatetime()"),
+    )

@@ -3,7 +3,8 @@ import { error, type RequestEvent } from "@sveltejs/kit";
 import { backendUserFetcher } from "$lib/server/backendApi";
 import { iDagISO } from "$lib/dates";
 import { daekkerIDag } from "$lib/elevsag";
-import { TOMME_LOOKUPS, percentil, skoleaarTekst, type Lookups, type SkolebegynderRow } from "$lib/skolebegynder";
+import { TOMME_LOOKUPS, type Lookups, type SkolebegynderRow } from "$lib/skolebegynder";
+import { dsascreeninger } from "$lib/sprogvurderinger";
 import type { SkoleskifterDetail, SkoleskifterRow, TidligereScreening } from "$lib/skoleskifter";
 
 
@@ -47,27 +48,7 @@ export async function hentSkoleskifterSag(event: RequestEvent, id: number) {
   // (f.eks. ved skolestart) skal kunne vises" (PUF, 2026-11).
   const skolebegynder: SkolebegynderRow[] = skolebegynderRes.ok ? await skolebegynderRes.json() : [];
   const andreSager: SkoleskifterRow[] = skoleskifterRes.ok ? await skoleskifterRes.json() : [];
-  const screeninger: TidligereScreening[] = [
-    ...skolebegynder
-      .filter((b) => b.screeningsdato || b.samlet_resultat)
-      .map((b) => ({
-        kilde: `Skolebegynder ${skoleaarTekst(b.skoleaar)}`,
-        dato: b.screeningsdato,
-        resultat: b.puf_screeningsresultat ?? b.samlet_resultat,
-        detalje:
-          b.of_percentil !== null || b.sf_percentil !== null
-            ? `Ordforråd ${percentil(b.of_percentil)} · Sprogforståelse ${percentil(b.sf_percentil)}`
-            : null
-      })),
-    ...andreSager
-      .filter((x) => x.skoleskifter_id !== id && (x.screeningsdato || x.samlet_resultat || x.skolens_sprogvurdering))
-      .map((x) => ({
-        kilde: `${x.variant}, modtaget ${x.modtaget_tidspunkt.slice(0, 4)}`,
-        dato: x.screeningsdato ?? x.dato_svar_skole,
-        resultat: x.samlet_resultat ?? x.skolens_sprogvurdering,
-        detalje: null
-      }))
-  ].sort((a, b) => (b.dato ?? "").localeCompare(a.dato ?? ""));
+  const screeninger: TidligereScreening[] = dsascreeninger(skolebegynder, andreSager, id);
 
   const historik = historikRes.ok ? await historikRes.json() : null;
   const sprogstoette: { startdato: string; slutdato: string | null }[] = historik?.sprogstoettebehov ?? [];

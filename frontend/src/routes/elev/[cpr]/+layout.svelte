@@ -23,6 +23,7 @@
    *
    *   Aktiv sag              /elev/{cpr}               the open case, any area
    *   Institutionshistorik   /elev/{cpr}/institutionshistorik   dagtilbud and school
+   *   Tidligere sprogvurderinger  /elev/{cpr}/tidligere-sprogvurderinger  Hjernen og Hjertet and DSA (R30)
    *   Familie og myndighed   /elev/{cpr}/familie-og-myndighed
    *   Tidligere afgørelser   /elev/{cpr}/afgoerelser   closed cases, any area
    *
@@ -56,6 +57,7 @@
   const faner = $derived<Fane[]>([
     { href: `/elev/${cpr}`, label: "Aktiv sag", route: "/elev/[cpr]", detalje: aktivTekst },
     { href: `/elev/${cpr}/institutionshistorik`, label: "Institutionshistorik", route: "/elev/[cpr]/institutionshistorik" },
+    { href: `/elev/${cpr}/tidligere-sprogvurderinger`, label: "Tidligere sprogvurderinger", route: "/elev/[cpr]/tidligere-sprogvurderinger" },
     { href: `/elev/${cpr}/familie-og-myndighed`, label: "Familie og myndighed", route: "/elev/[cpr]/familie-og-myndighed" },
     { href: `/elev/${cpr}/afgoerelser`, label: "Tidligere afgørelser", route: "/elev/[cpr]/afgoerelser", antal: data.afgoerelser.length }
   ]);

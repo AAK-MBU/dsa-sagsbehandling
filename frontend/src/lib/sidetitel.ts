@@ -33,6 +33,7 @@ const FASTE_TITLER: Record<string, string> = {
 const SAGS_HANDLINGER: Record<string, string> = {
   "/elev/[cpr]": "",
   "/elev/[cpr]/institutionshistorik": "Institutionshistorik",
+  "/elev/[cpr]/tidligere-sprogvurderinger": "Tidligere sprogvurderinger",
   "/elev/[cpr]/familie-og-myndighed": "Familie og myndighed",
   "/elev/[cpr]/afgoerelser": "Tidligere afgørelser",
   "/elev/[cpr]/afgoerelser/[omraade]/[id]": "Afgørelse",

@@ -310,8 +310,8 @@ class CitizenService:
 
         Returns:
             A dict with skolehistorik, dagtilbudshistorik, modersmaal,
-            sprogstoettebehov and ppr (lists), and indrejse (one dict, or None
-            when the child has no row).
+            sprogstoettebehov, ppr and sprogvurderinger (lists), and indrejse
+            (one dict, or None when the child has no row).
         """
 
         params = {"cpr": cpr}
@@ -391,6 +391,18 @@ class CitizenService:
             params,
         ))
 
+        # DSA (R30, migration 011): earlier assessments, from Hjernen og
+        # Hjertet by a SAS job. Newest first, as the lists above.
+        sprogvurderinger = self._rows_to_dicts(self.db.execute(
+            text("""
+                SELECT sprogvurdering_id, kilde, dato, materiale, resultat
+                FROM [dsa].[Elev_Sprogvurdering]
+                WHERE cpr = :cpr
+                ORDER BY dato DESC
+            """),
+            params,
+        ))
+
         indrejse = self._rows_to_dicts(self.db.execute(
             text("""
                 SELECT foerste_indrejse, seneste_indrejse
@@ -406,5 +418,6 @@ class CitizenService:
             "modersmaal": modersmaal,
             "sprogstoettebehov": sprogstoettebehov,
             "ppr": ppr,
+            "sprogvurderinger": sprogvurderinger,
             "indrejse": indrejse[0] if indrejse else None,
         }
