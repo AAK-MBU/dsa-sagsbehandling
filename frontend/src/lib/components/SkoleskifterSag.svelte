@@ -105,7 +105,6 @@
 
   type Form = {
     variant: string;
-    sagsbehandler_id: number | "";
     andet_modersmaal: JaNej;
     dato_forespoergsel_skole: string;
     dato_svar_skole: string;
@@ -143,7 +142,6 @@
   function startRedigering() {
     form = {
       variant: sag.variant,
-      sagsbehandler_id: sag.sagsbehandler_id ?? "",
       andet_modersmaal: jaNejForm(sag.andet_modersmaal),
       dato_forespoergsel_skole: sag.dato_forespoergsel_skole ?? "",
       dato_svar_skole: sag.dato_svar_skole ?? "",
@@ -252,7 +250,6 @@
 
     const felter: Record<string, unknown> = {
       variant: form.variant,
-      sagsbehandler_id: idEllerNull(form.sagsbehandler_id),
       andet_modersmaal: boolEllerNull(form.andet_modersmaal),
       dato_forespoergsel_skole: form.dato_forespoergsel_skole || null,
       dato_svar_skole: form.dato_svar_skole || null,
@@ -296,6 +293,18 @@
     }
 
     kald(`/skoleskifter/${sag.skoleskifter_id}`, json("PUT", felter), (svar) => `Gemt — status: ${svar.status_tekst}.`);
+  }
+
+  // The caseworker is set from the header and saved at once (R28, Q90), not
+  // through Redigér, so a later Gem cannot put the old one back. The API
+  // logs the change in Sagsforløb.
+  function saetSagsbehandler(vaerdi: string) {
+    const id = vaerdi === "" ? null : Number(vaerdi);
+    if (id === sag.sagsbehandler_id) return;
+    const navn = lookups.sagsbehandlere.find((o) => o.id === id)?.label;
+    kald(`/skoleskifter/${sag.skoleskifter_id}`, json("PUT", { sagsbehandler_id: id }), () =>
+      navn ? `Sagsbehandler sat til ${navn}.` : "Sagen har ikke længere en sagsbehandler."
+    );
   }
 
   function saetStatus(status: string, okTekst: string) {
@@ -376,6 +385,23 @@
         {:else}
           <span class="font-mono text-xs rounded px-2 py-0.5 text-white" style="background-color: #3b2168;">{sag.variant}</span>
         {/if}
+        <!-- The caseworker, beside the type (Q90): a menu that saves at once
+             on an open case. -->
+        {#if kanRedigere && !afsluttet}
+          <select
+            class="border border-gray-300 rounded px-2 py-1 text-sm bg-white disabled:opacity-50"
+            aria-label="Sagsbehandler"
+            title="Sagsbehandler"
+            value={sag.sagsbehandler_id ?? ""}
+            disabled={arbejder}
+            on:change={(e) => saetSagsbehandler((e.target as HTMLSelectElement).value)}
+          >
+            <option value="">Ingen sagsbehandler</option>
+            {#each lookups.sagsbehandlere as o}<option value={o.id}>{o.label}</option>{/each}
+          </select>
+        {:else}
+          <span class="text-sm text-gray-700">{sag.sagsbehandler_tekst ?? "Ingen sagsbehandler"}</span>
+        {/if}
         <span class="inline-block px-2 py-0.5 rounded text-xs font-medium {getStatusBadgeClass(sag.status_tekst)}">{sag.status_tekst}</span>
         <span class="text-gray-300 select-none">|</span>
         {#if sag.esdh_url && sag.esdh_noegle}
@@ -418,20 +444,8 @@
       {/if}
     </header>
 
-    <!-- Where the case is in its flow, and the caseworker -->
-    <SagTrin {trin} {aktueltTrin} etiket={intern ? "Internt forløb" : "Eksternt forløb"}>
-      <label class="flex items-center gap-2 text-sm">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Sagsbehandler</span>
-        {#if redigerer}
-          <select class="border border-gray-300 rounded px-2 py-1 text-sm bg-white" bind:value={form.sagsbehandler_id}>
-            <option value="">— Ingen —</option>
-            {#each lookups.sagsbehandlere as o}<option value={o.id}>{o.label}</option>{/each}
-          </select>
-        {:else}
-          <span class="text-gray-800">{sag.sagsbehandler_tekst ?? "Ikke tildelt"}</span>
-        {/if}
-      </label>
-    </SagTrin>
+    <!-- Where the case is in its flow. (The caseworker moved to the header, R28.) -->
+    <SagTrin {trin} {aktueltTrin} etiket={intern ? "Internt forløb" : "Eksternt forløb"} />
 
     {#if besked}
       <div
