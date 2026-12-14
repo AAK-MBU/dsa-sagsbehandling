@@ -5,9 +5,10 @@ import { faneFraQuery, iFane, sagHref, type SkoleskifterRow } from "./skoleskift
 const row = (over: Partial<SkoleskifterRow>) => ({ status_tekst: "Ny", variant: "Skoleskift internt", ...over }) as SkoleskifterRow;
 
 describe("iFane", () => {
-  it("splits open cases into skoleskiftere and tilflyttere", () => {
+  it("splits open cases by flow: intern, and ekstern with the tilflyttere (Q89)", () => {
     expect(iFane(row({}), "skoleskiftere")).toBe(true);
-    expect(iFane(row({ variant: "Skoleskift eksternt" }), "skoleskiftere")).toBe(true);
+    expect(iFane(row({ variant: "Skoleskift eksternt" }), "skoleskiftere")).toBe(false);
+    expect(iFane(row({ variant: "Skoleskift eksternt" }), "tilflyttere")).toBe(true);
     expect(iFane(row({ variant: "Tilflytter" }), "skoleskiftere")).toBe(false);
     expect(iFane(row({ variant: "Tilflytter" }), "tilflyttere")).toBe(true);
   });
