@@ -62,7 +62,10 @@
                    Sendt til PPR 1, Afsluttet 2
      Ekstern (23)  Ny 5, Indkaldt til sprogscreening 5, Sendt til PPR 3,
                    Afventer skoletilbud 1, Afventer skolens svar 2,
-                   Partshøring 1, Skoletilbud afsendt 3, Afsluttet 3
+                   Partshøring 1, Genåbnet 1, Afsluttet 5
+   A case closes once its school offer is sent (R32, migration 012); the
+   henvist case at Rosenvangskolen was closed and reopened after the
+   parents objected, so it stands as Genåbnet.
    13 straight from modtagelsesklasse, 29 through the school's form; two
    families with two children. 14 of the children have an earlier
    skolebegynder case (step 6d). Three test caseworkers.
@@ -122,7 +125,7 @@
    "Potentiel skolestarter" and usp_recalculate_skolebegynder_status derives the rest,
    so this file also exercises the status rule.
 
-   Requires migrations 001-011, seed_lookup_data.sql (including
+   Requires migrations 001-012, seed_lookup_data.sql (including
    Skolematrikel) and the stored procedures. The preview in step 8 reads the
    tables, not the views, so it works whichever version of the views is in
    place.
@@ -215,6 +218,12 @@ END;
 IF OBJECT_ID(N'[dsa].[Elev_Sprogvurdering]', N'U') IS NULL
 BEGIN
     RAISERROR('STOPPET: databasen mangler migration 011 (Elev_Sprogvurdering). Koer 011_elev_sprogvurdering.sql foerst.', 16, 1);
+    RETURN;
+END;
+
+IF COL_LENGTH(N'dsa.Skoleskifter', N'genaabnet') IS NULL
+BEGIN
+    RAISERROR('STOPPET: dsa.Skoleskifter mangler kolonnen genaabnet. Koer 012_skoleskifter_afslut_ved_tilbud.sql og stored_procedures foerst.', 16, 1);
     RETURN;
 END;
 
@@ -1997,7 +2006,7 @@ FROM (VALUES
      0, NULL, NULL, N'Ukrainsk', N'Ukrainsk',
      0, NULL, NULL, N'Ledig plads',
      DATEADD(DAY, -41, @i_dag), 8.7, N'Sprogstøttebehov', 17.3, N'Sprogstøttebehov', 9.5, N'Sprogstøttebehov', N'Sprogstøttebehov',
-     N'Kløverskolen', N'Henvist til anden skole end distriktsskolen', DATEADD(DAY, 5, @i_dag), NULL, N'3.', N'3.A',
+     N'Kløverskolen', N'Henvist til anden skole end distriktsskolen', DATEADD(DAY, -5, @i_dag), NULL, N'3.', N'3.A',
      NULL, NULL, NULL),
     (N'1104134850', N'Skoleskift internt', N'Ny', DATEADD(MINUTE, 602, DATEADD(DAY, -17, @nu)),
      N'os2f-skoleskift-1008', N'{"webform_id": "ansoegning_om_skoleskifte_skole", "sid": 5008, "data": {"navn_mitid": "Hodan Petrenko", "cpr_nummer_mitid": "2112911660", "adresse": "Silkeborgvej 73, 1. tv, 8230 Åbyhøj", "telefonnummer": "95680573", "emailadresse_login": "hodan7@example.dk", "mit_barn_kommer_ikke_frem_i_listen": false, "barnets_navn_mitid": "Yasmin Petrenko", "cpr_nummer_barn_mitid": "__CPR__", "barnets_adresse_mitid": "Silkeborgvej 73, 1. tv, 8230 Åbyhøj", "foraeldremyndighedsindehaver_2_cpr_nummer": "", "nuvaerende_kommune": "Aarhus Kommune", "barnets_nuvaerende_skole": "Åby Skole", "gaar_barnet_i_en_normal_klasse": "Almen klasse", "nuvaerende_klasse": "6.A", "registreret_modersmaal": "Ukrainsk", "hvilket_sprog_er_barnets_modersmaal_01": "", "soeger_i_skole_inden_for_eller_uden_for_skoledistriktet": "Nej", "skoleaar_valg": "indevaerende", "du_soeger_skoleskift_for_skoleaaret": "__SKOLEAAR__", "modtagende_skole": "Gammelgaardsskolen", "er_der_soeskende_paa_denne_skole": "Ja", "hvilket_klassetrin_soeskende": "9.B", "begrund_oenske_om_skoleskift": "Kortere skolevej – vi har fået ny bolig.", "kommunen_vil_i_henhold_til_foraeldreansvarsloven_ss_3_goere_opma": "Ja", "skolens_vurdering": "Skolen har jf. reglerne om det frie skolevalg ledig plads på den pågældende årgang"}}', N'26-275655',
@@ -2078,7 +2087,7 @@ FROM (VALUES
      0, NULL, NULL, N'Somali', NULL,
      1, N'5.A', NULL, NULL,
      DATEADD(DAY, -42, @i_dag), 18.7, N'Sprogstøttebehov', 20.4, N'Alderssvarende', 8.0, N'Intet dansk sprog', N'Sprogstøttebehov',
-     N'Rosenvangskolen', N'Henvist til anden skole end distriktsskolen', DATEADD(DAY, 8, @i_dag), NULL, N'5.', N'5.C',
+     N'Rosenvangskolen', N'Henvist til anden skole end distriktsskolen', DATEADD(DAY, -8, @i_dag), NULL, N'5.', N'5.C',
      NULL, NULL, NULL),
     (N'1401184139', N'Skoleskift eksternt', N'Ny', DATEADD(MINUTE, 825, DATEADD(DAY, -18, @nu)),
      N'os2f-skoleskift-1017', N'{"webform_id": "ansoegning_om_skoleskifte_skole", "sid": 5017, "data": {"navn_mitid": "Halima Rostami", "cpr_nummer_mitid": "2004931642", "adresse": "Vorregårds Allé 83, st., 8200 Aarhus N", "telefonnummer": "91297517", "emailadresse_login": "halima56@example.dk", "mit_barn_kommer_ikke_frem_i_listen": false, "barnets_navn_mitid": "Adam Rostami", "cpr_nummer_barn_mitid": "__CPR__", "barnets_adresse_mitid": "Vorregårds Allé 83, st., 8200 Aarhus N", "foraeldremyndighedsindehaver_2_cpr_nummer": "1102932315", "nuvaerende_kommune": "Odense Kommune", "barnets_nuvaerende_skole": "Vollsmose Skole", "gaar_barnet_i_en_normal_klasse": "Almen klasse", "nuvaerende_klasse": "1.B", "registreret_modersmaal": "None", "hvilket_sprog_er_barnets_modersmaal_01": "Farsi", "soeger_i_skole_inden_for_eller_uden_for_skoledistriktet": "Nej", "skoleaar_valg": "kommende", "du_soeger_skoleskift_for_skoleaaret": "__SKOLEAAR__", "modtagende_skole": "Katrinebjergskolen", "er_der_soeskende_paa_denne_skole": "Nej", "hvilket_klassetrin_soeskende": "", "begrund_oenske_om_skoleskift": "Kortere skolevej – vi har fået ny bolig.", "kommunen_vil_i_henhold_til_foraeldreansvarsloven_ss_3_goere_opma": "Ja", "navn_foraeldre_2": "Abdullahi Rostami", "adresse_foraeldre_2": "Vorregårds Allé 83, st., 8200 Aarhus N", "telefonnummer_foraeldre_2": "74279120", "emailadresse_foraeldre_2": "abdullahi84@example.dk", "skolens_vurdering": "Skolen har jf. reglerne om det frie skolevalg ledig plads på den pågældende årgang", "elevens_modersmaal": "Farsi"}}', N'26-292384',
@@ -2087,7 +2096,7 @@ FROM (VALUES
      0, NULL, NULL, N'Farsi', N'Farsi',
      0, NULL, N'Kortere skolevej – vi har fået ny bolig.', N'Ledig plads',
      DATEADD(DAY, -4, @i_dag), 20.8, N'Alderssvarende', 20.3, N'Alderssvarende', 16.4, N'Sprogstøttebehov', N'Sprogstøttebehov',
-     N'Skovvangskolen', N'Optaget på distriktsskolen', DATEADD(DAY, 6, @i_dag), NULL, N'1.', N'1.B',
+     N'Skovvangskolen', N'Optaget på distriktsskolen', DATEADD(DAY, -2, @i_dag), NULL, N'1.', N'1.B',
      NULL, NULL, NULL),
     (N'2008114570', N'Tilflytter', N'Ny', DATEADD(MINUTE, 494, DATEADD(DAY, -32, @nu)),
      N'os2f-skoleskift-1018', N'{"webform_id": "ansoegning_om_skoleskifte_skole", "sid": 5018, "data": {"navn_mitid": "Hodan Mohammed", "cpr_nummer_mitid": "0306842964", "adresse": "Bispehavevej 177, 8210 Aarhus V", "telefonnummer": "72641891", "emailadresse_login": "hodan92@example.dk", "mit_barn_kommer_ikke_frem_i_listen": false, "barnets_navn_mitid": "Yasmin Mohammed", "cpr_nummer_barn_mitid": "__CPR__", "barnets_adresse_mitid": "Bispehavevej 177, 8210 Aarhus V", "foraeldremyndighedsindehaver_2_cpr_nummer": "0602931057", "nuvaerende_kommune": "Københavns Kommune", "barnets_nuvaerende_skole": "Tingbjerg Skole", "gaar_barnet_i_en_normal_klasse": "Almen klasse", "nuvaerende_klasse": "8.B", "registreret_modersmaal": "None", "hvilket_sprog_er_barnets_modersmaal_01": "Kurdisk", "soeger_i_skole_inden_for_eller_uden_for_skoledistriktet": "Ja", "skoleaar_valg": "kommende", "du_soeger_skoleskift_for_skoleaaret": "__SKOLEAAR__", "modtagende_skole": "Møllevangskolen", "er_der_soeskende_paa_denne_skole": "Nej", "hvilket_klassetrin_soeskende": "", "begrund_oenske_om_skoleskift": "Vi flytter til skolens distrikt og ønsker, at hun går i skole tæt på hjemmet.", "kommunen_vil_i_henhold_til_foraeldreansvarsloven_ss_3_goere_opma": "Ja", "vi_kender_endnu_ikke_adressen": false, "hvilken_adresse_flytter_i_til": "Bispehavevej 177, 8210 Aarhus V", "gaeldende_fra_dato": "__FLYTTEDATO__", "navn_foraeldre_2": "Abdullahi Mohammed", "adresse_foraeldre_2": "Bispehavevej 177, 8210 Aarhus V", "telefonnummer_foraeldre_2": "44473664", "emailadresse_foraeldre_2": "abdullahi85@example.dk", "skolens_vurdering": "Barnet er tilflytter til skolens distrikt", "elevens_modersmaal": "Kurdisk"}}', N'26-789485',
@@ -3049,12 +3058,33 @@ PRINT 'Skoleskifter: fitted to the two flows (6e).';
    dates them today; they are re-dated to the day the offer was given, as
    if they had closed themselves then, and get the "Sag afsluttet" event the
    API would have logged.
+
+   Skoleskiftere likewise (R32): a case with an offer closes, re-dated to
+   dato_skoletilbud. The henvist case at Rosenvangskolen closed when its
+   offer was sent and was reopened after the parents objected, so it stays
+   open as Genåbnet.
 ------------------------------------------------------------ */
 
 UPDATE [dsa].[Skolebegynder]
 SET    genaabnet = 1
 WHERE  cpr = STUFF(N'0904204180', 5, 2, RIGHT(CONCAT('0', CAST(SUBSTRING(N'0904204180', 5, 2) AS INT) + @cpr_aar_skift), 2))
   AND  skoleaar = @skoleaar;
+
+DECLARE @ss_genaabnet NVARCHAR(10) =
+    STUFF(N'0605144607', 5, 2, RIGHT(CONCAT('0', CAST(SUBSTRING(N'0605144607', 5, 2) AS INT) + @cpr_aar_skift), 2));
+
+UPDATE [dsa].[Skoleskifter]
+SET    genaabnet = 1
+WHERE  cpr = @ss_genaabnet;
+
+DECLARE @ss_afsluttet_id INT = (
+    SELECT status_id FROM [dsa].[Status]
+    WHERE status_tekst = N'Afsluttet' AND fagomraade_id = @fagomraade_ss);
+
+DECLARE @ss_afsluttet_nu TABLE (skoleskifter_id INT PRIMARY KEY);
+
+INSERT INTO @ss_afsluttet_nu (skoleskifter_id)
+SELECT skoleskifter_id FROM [dsa].[Skoleskifter] WHERE status_id <> @ss_afsluttet_id;
 
 DECLARE @afsluttet_nu TABLE (skolebegynder_id INT PRIMARY KEY);
 
@@ -3084,6 +3114,44 @@ JOIN   @afsluttet_nu n ON n.skolebegynder_id = sb.skolebegynder_id
 JOIN   [dsa].[SagsaktivitetType] t ON t.type_kode = N'sag_afsluttet';
 
 PRINT CONCAT('Skolebegynder: ', @@ROWCOUNT, ' case(s) closed by the status rule (R18).');
+
+DELETE n
+FROM   @ss_afsluttet_nu n
+JOIN   [dsa].[Skoleskifter] ss ON ss.skoleskifter_id = n.skoleskifter_id
+WHERE  ss.status_id <> @ss_afsluttet_id;
+
+UPDATE ss
+SET    ss.afsluttet_dato = ss.dato_skoletilbud,
+       ss.status_dato    = ss.dato_skoletilbud
+FROM   [dsa].[Skoleskifter] ss
+JOIN   @ss_afsluttet_nu n ON n.skoleskifter_id = ss.skoleskifter_id;
+
+INSERT INTO [dsa].[Sagsaktivitet]
+    (cpr, aktivitetstype, kommentar, udfoert_af, oprettet_tidspunkt, fagomraade_id, relateret_sag_id, aktivitetstype_id)
+SELECT ss.cpr, N'Sag afsluttet', N'Automatisk: skoletilbuddet er sendt', N'Testsagsbehandler A',
+       DATEADD(MINUTE, 600, CAST(ss.afsluttet_dato AS datetime2)), @fagomraade_ss, ss.skoleskifter_id, t.type_id
+FROM   [dsa].[Skoleskifter] ss
+JOIN   @ss_afsluttet_nu n ON n.skoleskifter_id = ss.skoleskifter_id
+JOIN   [dsa].[SagsaktivitetType] t ON t.type_kode = N'sag_afsluttet';
+
+PRINT CONCAT('Skoleskifter: ', @@ROWCOUNT, ' case(s) closed by the status rule (R32).');
+
+-- The reopened case's log: closed when the offer was sent, reopened after
+-- the parents objected.
+INSERT INTO [dsa].[Sagsaktivitet]
+    (cpr, aktivitetstype, kommentar, udfoert_af, oprettet_tidspunkt, fagomraade_id, relateret_sag_id, aktivitetstype_id)
+SELECT ss.cpr, v.aktivitetstype, v.kommentar, N'Testsagsbehandler B', v.tidspunkt, @fagomraade_ss, ss.skoleskifter_id, t.type_id
+FROM   [dsa].[Skoleskifter] ss
+CROSS APPLY (VALUES
+    (N'sag_afsluttet', N'Sag afsluttet', N'Automatisk: skoletilbuddet er sendt',
+     DATEADD(MINUTE, 600, CAST(ss.dato_skoletilbud AS datetime2))),
+    (N'sag_genaabnet', N'Sag genåbnet',  N'Status: Genåbnet',
+     DATEADD(MINUTE, 615, DATEADD(DAY, -1, @nu))),
+    (N'kommentar',     N'Kommentar',     N'Forældrene gør indsigelse mod skoletilbuddet og ønsker en skole tættere på hjemmet – genåbnet, så det kan vurderes igen.',
+     DATEADD(MINUTE, 616, DATEADD(DAY, -1, @nu)))
+) v (type_kode, aktivitetstype, kommentar, tidspunkt)
+JOIN   [dsa].[SagsaktivitetType] t ON t.type_kode = v.type_kode
+WHERE  ss.cpr = @ss_genaabnet;
 
 
 /* ------------------------------------------------------------

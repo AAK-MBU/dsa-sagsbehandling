@@ -26,9 +26,14 @@ GO
 
         Both flows
           Afsluttet (automatic) offer, skoletilbudstype and dato_skoletilbud
-                                are filled and the date has passed (the
-                                field list closes the case "dagen efter").
-          Skoletilbud afsendt   the same, the date not yet passed.
+                                are filled: the offer is sent (R32, Q101 —
+                                dato_skoletilbud is the day it is sent). Not
+                                while genaabnet = 1.
+          Genåbnet              the same, on a reopened case (genaabnet = 1):
+                                it stays open until the offer, its type or
+                                its date changes (the API clears the flag
+                                then), or a caseworker closes it with afslut
+                                (Q102).
           Sendt til PPR         manual, and kept until an offer is given.
 
         Intern — the school assesses the Danish
@@ -52,8 +57,8 @@ GO
     once the admission letter is out (ekstern), is closed by hand —
     SkoleskifterService.afslut.
 
-    The automatic close depends on time passing, so the procedure should also
-    run once a night (without @skoleskifter_id) — not only after a save.
+    Nothing here depends on time passing: the procedure runs after a save,
+    and after a data load (without @skoleskifter_id).
 
     Inactive cases (aktiv = 0) are left alone.
 */
@@ -95,11 +100,11 @@ BEGIN
         SELECT COUNT(*) FROM @statuses
         WHERE status_tekst IN (N'Ny', N'Afventer sprogvurdering', N'Klar til afgørelse',
                                N'Indkaldt til sprogscreening', N'Sendt til PPR', N'Afventer skoletilbud',
-                               N'Afventer skolens svar', N'Partshøring', N'Skoletilbud afsendt', N'Afsluttet'));
+                               N'Afventer skolens svar', N'Partshøring', N'Genåbnet', N'Afsluttet'));
 
     IF @antal_statusser <> 10
     BEGIN
-        THROW 50003, 'One or more skoleskifter statuses are missing from dsa.Status. Run migrations 004 and 007.', 1;
+        THROW 50003, 'One or more skoleskifter statuses are missing from dsa.Status. Run migrations 004, 007 and 012.', 1;
     END;
 
     DECLARE @afsluttet_status_id INT =
@@ -125,10 +130,10 @@ BEGIN
             WHEN ss.skoletilbud_matrikel_id IS NOT NULL
                  AND ss.skoletilbudstype_id IS NOT NULL
                  AND ss.dato_skoletilbud IS NOT NULL
-                 AND ss.dato_skoletilbud < @today             THEN N'Afsluttet'
+                 AND ss.genaabnet = 0                         THEN N'Afsluttet'
             WHEN ss.skoletilbud_matrikel_id IS NOT NULL
                  AND ss.skoletilbudstype_id IS NOT NULL
-                 AND ss.dato_skoletilbud IS NOT NULL          THEN N'Skoletilbud afsendt'
+                 AND ss.dato_skoletilbud IS NOT NULL          THEN N'Genåbnet'
             WHEN cur.status_tekst = N'Sendt til PPR'          THEN N'Sendt til PPR'
 
             -- Intern

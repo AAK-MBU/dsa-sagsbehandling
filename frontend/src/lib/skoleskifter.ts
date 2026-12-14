@@ -65,6 +65,8 @@ export type SkoleskifterRow = {
   bemaerkning: string | null;
   ppr_sendt_dato: string | null;
   afsluttet_dato: string | null;
+  /** Reopened: stays open as "Genåbnet" until the offer changes (R32). */
+  genaabnet: boolean;
   optagelsesbrev_sendt: string | null;
   sprogstoettebrev_sendt: string | null;
   partshoeringsbrev_sendt: string | null;

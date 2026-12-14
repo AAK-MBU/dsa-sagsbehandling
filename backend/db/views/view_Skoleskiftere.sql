@@ -32,8 +32,11 @@ GO
     forloeb (migration 007) is the case's flow: Intern for skoleskift internt,
     Ekstern for skoleskift eksternt and tilflyttere.
 
+    genaabnet (migration 012) is 1 on a reopened case, which does not close
+    itself until the offer, its type or its date changes (R32).
+
     Depends on view_Skoler and view_Elev_Aktuel: create those first, and on
-    the columns migration 007 adds.
+    the columns migrations 007 and 012 add.
 */
 
 CREATE OR ALTER VIEW [dsa].[view_Skoleskiftere]
@@ -111,6 +114,7 @@ SELECT
     ss.bemaerkning,
     ss.ppr_sendt_dato,
     ss.afsluttet_dato,
+    ss.genaabnet,
 
     -- Letters, and befordring
     ss.optagelsesbrev_sendt,

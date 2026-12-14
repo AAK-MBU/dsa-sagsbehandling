@@ -146,6 +146,9 @@ class Skoleskifter(Base):
     bemaerkning: Mapped[str | None] = mapped_column(Unicode, nullable=True)
     ppr_sendt_dato: Mapped[date | None] = mapped_column(Date, nullable=True)
     afsluttet_dato: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Migration 012: 1 on a reopened case, which does not close itself until
+    # the offer, its type or its date changes (R32).
+    genaabnet: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("0"))
 
     # --- Letters (the day each was sent) and befordring, migration 007 ---
     optagelsesbrev_sendt: Mapped[date | None] = mapped_column(Date, nullable=True)
