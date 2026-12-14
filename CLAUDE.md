@@ -77,7 +77,7 @@ Reads go through SQL views, writes through the ORM, and status through stored pr
 
 "Afsluttet" differs per area. A procedure may move a case into "Afsluttet" but never out of it: only genaabn reopens a case.
 - Skolebegynder (R18, migration 009): the procedure closes the case once the decision is made: skoletilbud and skoletilbudstype are set, and for "Henvist til anden skole end distriktsskolen" `krav_paa_befordring` is set too. Three types close on the type alone. Genaabn sets `genaabnet`, which keeps the case open until skoletilbud, type or befordring changes (the service clears the flag). Afslut only closes a reopened case, by clearing the flag and running the procedure.
-- Skoleskifter: a person closes the case via afslut, or the procedure closes it the day after the offer date.
+- Skoleskifter (R32, migration 012): the procedure closes the case once the offer is sent: skoletilbud, skoletilbudstype and `dato_skoletilbud` (the day it is sent, never in the future) are set. Genaabn sets `genaabnet`, and the case stands as "Genåbnet" until the offer, type or date changes (the service clears the flag). A person can also close any case via afslut, which clears the flag.
 
 ### Database (`backend/db`)
 

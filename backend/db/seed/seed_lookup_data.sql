@@ -187,7 +187,7 @@ FROM (VALUES
 PRINT CONCAT('Status: ', @@ROWCOUNT, ' row(s) inserted.');
 
 
--- Status  (10 rows, skoleskiftere og tilflyttere — migrations 004 and 007)
+-- Status  (10 rows, skoleskiftere og tilflyttere — migrations 004, 007 and 012)
 --
 -- The two flows (migration 007): intern (the school's sprogvurdering) and
 -- ekstern (PUF's screening). Ny and Sendt til PPR are set by a caseworker,
@@ -209,8 +209,8 @@ FROM (VALUES
     (N'Afventer skoletilbud',        N'Automatisk (ekstern): sprogscreeningens resultat foreligger',           50),
     (N'Afventer skolens svar',       N'Automatisk (ekstern): en alternativ skole er kontaktet (to dages frist)', 52),
     (N'Partshøring',                 N'Automatisk (ekstern): partshøringsbrevet er sendt',                     55),
-    (N'Skoletilbud afsendt',         N'Automatisk: skoletilbud, skoletilbudstype og dato er udfyldt',          60),
-    (N'Afsluttet',                   N'Manuelt, eller automatisk dagen efter dato for skoletilbud',            70)
+    (N'Genåbnet',                    N'Automatisk: sagen er genåbnet og har et skoletilbud. Afsluttes, når skoletilbuddet ændres, eller med Afslut', 60),
+    (N'Afsluttet',                   N'Automatisk, når skoletilbud, skoletilbudstype og dato for skoletilbud er udfyldt, eller manuelt med Afslut', 70)
 ) AS v (status_tekst, beskrivelse, sortering);
 PRINT CONCAT('Status (skoleskiftere): ', @@ROWCOUNT, ' row(s) inserted.');
 
