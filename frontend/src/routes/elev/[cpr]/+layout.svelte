@@ -172,13 +172,14 @@
     {#if tilbage}
       <a
         href={tilbage.href}
-        class="inline-flex items-center gap-1 mb-3 text-sm font-medium text-dsa-700 hover:underline"
+        class="group inline-flex items-center gap-1 mb-3 text-sm font-medium text-dsa-700"
         onclick={(e) => {
           // A plain click only: a new tab or window gets the overview fresh.
           if (tilbage?.fraoversigt && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) markergendan();
         }}
       >
-        <span aria-hidden="true">←</span> {tilbageTekst}
+        <span aria-hidden="true">←</span>
+        <span class="group-hover:underline">{tilbageTekst}</span>
       </a>
     {/if}
 
