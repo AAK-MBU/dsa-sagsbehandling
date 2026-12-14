@@ -85,6 +85,7 @@ class SkoleskifterOverviewRecord(BaseModel):
     bemaerkning: str | None = None
     ppr_sendt_dato: date | None = None
     afsluttet_dato: date | None = None
+    genaabnet: bool = False
 
     optagelsesbrev_sendt: date | None = None
     sprogstoettebrev_sendt: date | None = None

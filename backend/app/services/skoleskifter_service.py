@@ -5,8 +5,10 @@ writes through the ORM, status through usp_recalculate_skoleskifter_status.
 
 Unlike skolebegyndere, part of the status is a caseworker's choice: Ny and
 Sendt til PPR are set by hand (manuel_status on an update), and Afsluttet
-by hand too (afslut). The procedure derives the rest and closes a case the
-day after its offer date.
+by hand too (afslut). The procedure derives the rest and closes a case once
+its offer is sent: skoletilbud, type and dato_skoletilbud filled (R32). A
+reopened case (genaabnet) stays open as "Genåbnet" until the offer changes
+or afslut closes it, as skolebegynder cases do since R18.
 
 Two flows (migration 007): Intern for "Skoleskift internt" (the school
 assesses the Danish), Ekstern for the rest (PUF screens the child); the
@@ -43,7 +45,46 @@ _REFERENCER = {
     "skoletilbudstype_id": (Skoletilbudstype, Skoletilbudstype.skoletilbudstype_id, "skoletilbudstype"),
 }
 
+# The school offer: a change to any of them is logged as one
+# skoletilbud_opdateret event. They are also the fields the closing rule
+# reads, so a reopened case closes itself again once one changes (R32).
 _SKOLETILBUD_FELTER = ("skoletilbud_matrikel_id", "skoletilbudstype_id", "dato_skoletilbud")
+
+
+def afgoerelse_aendres(case, data: dict) -> bool:
+    """Whether an update changes the school offer, its type or its date.
+
+    Args:
+        case:
+            The case as it is now (anything with the fields as attributes).
+
+        data:
+            The fields about to be written. A field sent with its current
+            value is not a change.
+    """
+
+    return any(
+        felt in data and data[felt] != getattr(case, felt)
+        for felt in _SKOLETILBUD_FELTER
+    )
+
+
+def tjek_dato_skoletilbud(dato: date | None, i_dag: date) -> None:
+    """Refuse a dato_skoletilbud in the future.
+
+    The date is the day the offer is sent (Q101), and the case closes as soon
+    as it is filled (R32): a date ahead would close a case whose offer has
+    not gone out.
+
+    Raises:
+        HTTPException: 400 if the date is after i_dag.
+    """
+
+    if dato is not None and dato > i_dag:
+        raise HTTPException(
+            status_code=400,
+            detail="Dato for skoletilbud er den dag, skoletilbuddet sendes, og kan ikke ligge i fremtiden.",
+        )
 
 
 def sagsbehandler_kommentar(gammel: str | None, ny: str | None) -> str:
@@ -284,6 +325,12 @@ class SkoleskifterService:
         return sagsbehandler.sagsbehandler_tekst if sagsbehandler else None
 
 
+    def _i_dag(self) -> date:
+        """SQL Server's date, not Python's: the container clock is UTC."""
+
+        return self.db.execute(select(cast(func.sysdatetime(), Date))).scalar_one()
+
+
     def _status_text(self, status_id: int) -> str | None:
         return self.db.execute(
             select(Status.status_tekst).where(Status.status_id == status_id)
@@ -308,12 +355,18 @@ class SkoleskifterService:
         case = self._get_open_case(skoleskifter_id)
         self._validate_references(data)
 
+        if "dato_skoletilbud" in data:
+            tjek_dato_skoletilbud(data["dato_skoletilbud"], self._i_dag())
+
         manuel_status = data.pop("manuel_status", None)
         old_status = case.status_id
         old_skoletilbud = tuple(getattr(case, f) for f in _SKOLETILBUD_FELTER)
         old_sagsbehandler_id = case.sagsbehandler_id
 
         try:
+            if case.genaabnet and afgoerelse_aendres(case, data):
+                case.genaabnet = False
+
             for key, value in data.items():
                 setattr(case, key, value)
 
@@ -321,7 +374,7 @@ class SkoleskifterService:
                 case.status_id = self._status_id(manuel_status)
                 # When the case went to PPR — for "tid hos PPR".
                 if manuel_status == STATUS_PPR and case.ppr_sendt_dato is None:
-                    case.ppr_sendt_dato = self.db.execute(select(cast(func.sysdatetime(), Date))).scalar_one()
+                    case.ppr_sendt_dato = self._i_dag()
 
             case.updated_by = udfoert_af[:100]
             self.db.flush()
@@ -360,7 +413,15 @@ class SkoleskifterService:
                 udfoert_af=udfoert_af,
             )
 
-        if case.status_id != old_status:
+        if case.status_id == self._status_id(STATUS_AFSLUTTET) and old_status != case.status_id:
+            self._log_event(
+                case,
+                type_kode="sag_afsluttet",
+                aktivitetstype="Sag afsluttet",
+                kommentar="Automatisk: skoletilbuddet er sendt",
+                udfoert_af=udfoert_af,
+            )
+        elif case.status_id != old_status:
             self._log_event(
                 case,
                 type_kode="status_opdateret",
@@ -377,14 +438,15 @@ class SkoleskifterService:
         The usual end of a case (migration 007): no sprogstøttebehov, the
         school's reply and letter done, "Alderssvarende dansk" with the
         admission letter out, a withdrawn application. A case with a school
-        offer also closes by itself, the day after the offer date.
+        offer closes by itself once the offer is sent (R32); afslut also
+        closes a reopened one whose offer stands, and clears its mark.
         """
 
         case = self._get_open_case(skoleskifter_id)
 
         try:
-            # SQL Server's date, not Python's: the container clock is UTC.
-            today = self.db.execute(select(cast(func.sysdatetime(), Date))).scalar_one()
+            today = self._i_dag()
+            case.genaabnet = False
             case.status_id = self._status_id(STATUS_AFSLUTTET)
             case.status_dato = today
             case.afsluttet_dato = today
@@ -408,8 +470,9 @@ class SkoleskifterService:
     def genaabn(self, skoleskifter_id: int, udfoert_af: str = "System") -> dict:
         """Reopen a closed case; its status is derived again from its data.
 
-        Note: a case with a passed offer date closes again on the next run,
-        unless the offer or its date is changed first.
+        The case is marked genaabnet, so the procedure does not close it
+        again at once: with a school offer it stands as "Genåbnet" until the
+        offer, its type or its date changes, or afslut closes it (R32).
         """
 
         case = self.db.get(Skoleskifter, skoleskifter_id)
@@ -423,6 +486,7 @@ class SkoleskifterService:
         try:
             case.status_id = self._status_id(STATUS_NY)
             case.afsluttet_dato = None
+            case.genaabnet = True
             case.updated_by = udfoert_af[:100]
             self.db.flush()
             self._execute_recalculate_status_procedure(skoleskifter_id=skoleskifter_id)
