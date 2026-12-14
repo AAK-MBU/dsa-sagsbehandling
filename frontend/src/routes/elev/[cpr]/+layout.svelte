@@ -6,7 +6,9 @@
 
   import Elevoplysninger from "$lib/components/Elevoplysninger.svelte";
   import ReadOnlyNotice from "$lib/components/ReadOnlyNotice.svelte";
+  import { areas } from "$lib/areas";
   import { alderTekst, type ElevSag } from "$lib/elevsag";
+  import { laesplads, markergendan, tilbagelink, type Plads } from "$lib/tilbage";
   import { skoleaarTekst } from "$lib/skolebegynder";
   import { formatCpr } from "$lib/tableColumnConfig";
 
@@ -63,6 +65,22 @@
     const r = $page.route.id ?? "";
     return f.route === "/elev/[cpr]" ? r === f.route : r === f.route || r.startsWith(`${f.route}/`);
   };
+
+  // "Tilbage til oversigten" (R29): to the overview the child was opened
+  // from, as it was left, else to the overview of the active case's area, or
+  // of the most recently closed case when none is open (Q91). The note is in
+  // the browser, so it is read after mount and again for each child.
+  let plads: Plads | null = $state(null);
+  $effect(() => {
+    void cpr;
+    plads = laesplads();
+  });
+  const tilbage = $derived(tilbagelink(plads, cpr, aktiv?.omraade ?? (data.afgoerelser as ElevSag[])[0]?.omraade ?? null));
+  const tilbageTekst = $derived(
+    tilbage?.fraoversigt
+      ? "Tilbage til oversigten"
+      : `Til oversigten over ${(areas.find((a) => a.href === tilbage?.href)?.short ?? "sagerne").toLowerCase()}`
+  );
 
   const initial = $derived((stamdata?.adresseringsnavn ?? "?").charAt(0).toUpperCase());
 
@@ -150,6 +168,19 @@
   {/if}
 
   <section class="w-full">
+
+    {#if tilbage}
+      <a
+        href={tilbage.href}
+        class="inline-flex items-center gap-1 mb-3 text-sm font-medium text-dsa-700 hover:underline"
+        onclick={(e) => {
+          // A plain click only: a new tab or window gets the overview fresh.
+          if (tilbage?.fraoversigt && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) markergendan();
+        }}
+      >
+        <span aria-hidden="true">←</span> {tilbageTekst}
+      </a>
+    {/if}
 
     <ReadOnlyNotice />
 

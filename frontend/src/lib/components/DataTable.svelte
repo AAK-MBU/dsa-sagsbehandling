@@ -35,9 +35,10 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { afterNavigate } from "$app/navigation";
+  import { onMount, tick } from "svelte";
+  import { afterNavigate, beforeNavigate } from "$app/navigation";
   import { isactive, readfilters, writefilters, type FilterState } from "$lib/tablefilters";
+  import { eroversigt, gemplads, tagplads } from "$lib/tilbage";
 
   import {
     tablePrimaryActionButtonClass,
@@ -350,6 +351,43 @@
     if (storagekey === null) clearFilters();
     openDropdown = null;
     triggerEl = null;
+  });
+
+  // DSA (R29): an overview's table notes where it was when a child is opened
+  // from it, and restores that when the student page's "Tilbage til
+  // oversigten" brings the caseworker back: the page of the table and the
+  // scroll of the window and of the table's own box ($lib/tilbage). The
+  // filters come back by themselves (storagekey). Restored after a tick, so
+  // the stored filters, which reset the page, are applied first.
+  beforeNavigate(({ from, to }) => {
+    const cpr = to?.params?.cpr;
+    if (storagekey === null || !from || !cpr || !to?.route.id?.startsWith("/elev/[cpr]")) return;
+    if (!eroversigt(from.url.pathname)) return;
+    gemplads({
+      cpr,
+      href: from.url.pathname + from.url.search,
+      tabel: storagekey,
+      side: currentPage,
+      sidestoerrelse: pageSize,
+      vinduey: window.scrollY,
+      boksy: skrollboks?.scrollTop ?? 0,
+      boksx: skrollboks?.scrollLeft ?? 0,
+    });
+  });
+
+  afterNavigate(async ({ to }) => {
+    if (storagekey === null || !to) return;
+    const plads = tagplads(storagekey, to.url.pathname + to.url.search);
+    if (!plads) return;
+    await tick();
+    pageSize = plads.sidestoerrelse;
+    currentPage = plads.side;
+    await tick();
+    if (skrollboks) {
+      skrollboks.scrollTop = plads.boksy;
+      skrollboks.scrollLeft = plads.boksx;
+    }
+    window.scrollTo(0, plads.vinduey);
   });
 
 
