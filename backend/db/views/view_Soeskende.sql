@@ -72,7 +72,14 @@ FROM (
     SELECT
         x.cpr,
         x.cpr_soeskende,
-        STRING_AGG(x.grundlag, N', ') WITHIN GROUP (ORDER BY x.grundlag) AS grundlag
+        -- Not STRING_AGG: the DSA database rejects its separator (Msg 8116).
+        -- There are only two grounds, so spell the combinations out.
+        CASE
+            WHEN MAX(CASE WHEN x.grundlag = N'Fælles forælder' THEN 1 ELSE 0 END) = 1
+             AND MAX(CASE WHEN x.grundlag = N'Samme adresse' THEN 1 ELSE 0 END) = 1
+                THEN N'Fælles forælder, Samme adresse'
+            ELSE MAX(x.grundlag)
+        END AS grundlag
     FROM
         [dsa].[Elev_Soeskende] x
     WHERE
