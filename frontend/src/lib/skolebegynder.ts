@@ -37,8 +37,10 @@ export type SkolebegynderRow = {
   oensket_skole: string | null;
   oensket_skolekode_2: number | null;
   oensket_skole_2: string | null;
-  soeskende_skolekode: number | null;
+  /** R33: every school a sibling goes to now or will go to, from borgerdata; "A, B". */
   soeskende_skole: string | null;
+  /** R33: a sibling goes to, or will go to, ønske 1 or 2. */
+  soeskende_paa_oensket_skole: boolean;
   ansoeger_anden_skole: boolean | null;
   skoletilbud_matrikel_id: number | null;
   skoletilbud_matrikel: string | null;

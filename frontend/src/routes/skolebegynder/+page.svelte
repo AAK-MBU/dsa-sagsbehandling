@@ -188,13 +188,21 @@
             ? `1. ${esc(row.oensket_skole)}<br><span class="text-gray-600">2. ${esc(row.oensket_skole_2)}</span>`
             : esc(row.oensket_skole)) +
             (row.soeskende_skole
-              ? row.soeskende_skolekode === row.oensket_skolekode
+              ? row.soeskende_paa_oensket_skole
                 ? `<br><span class="text-[11px] text-emerald-700">Søskende går her</span>`
                 : `<br><span class="text-[11px] text-gray-500">Søskende på ${esc(row.soeskende_skole)}</span>`
               : "")
         )
     },
-    { key: "soeskende_skole", label: "Skoleønske søskende", filterType: "select", multiSelect: true, render: (row: SkolebegynderRow) => esc(row.soeskende_skole) },
+    {
+      key: "soeskende_skole",
+      label: "Søskendes skole",
+      filterType: "select",
+      multiSelect: true,
+      // Several siblings can be at several schools (R33): filter on each one.
+      filterValues: (row: SkolebegynderRow) => (row.soeskende_skole ? row.soeskende_skole.split(", ") : [""]),
+      render: (row: SkolebegynderRow) => esc(row.soeskende_skole)
+    },
     {
       key: "skoletilbud_matrikel_id",
       label: "Skoletilbud",

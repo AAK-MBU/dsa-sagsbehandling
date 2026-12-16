@@ -28,6 +28,7 @@
     type SkolebegynderFelter
   } from "$lib/skolebegynder";
   import { getStatusBadgeClass } from "$lib/tableColumnConfig";
+  import { soeskendePaaSkole, type Soeskende } from "$lib/soeskende";
 
   /**
    * One skolebegynder case, as ONE card — the same layout as the skoleskifter
@@ -55,6 +56,13 @@
   export let kanRedigere = false;
   export let fagomraadeId: number | null = null;
   export let brugerNavn: string | null = null;
+  /**
+   * The child's siblings, from borgerdata (R33) — not the etableringsliste.
+   * "Søskende på skolen" shows those who go to, or will go to, ønske 1 or 2.
+   */
+  export let soeskende: Soeskende[] = [];
+
+  $: soeskendeLinjer = soeskendePaaSkole(soeskende, [sag.oensket_skolekode, sag.oensket_skolekode_2]);
 
   // R25: which part of Sagsforløb is shown.
   let sagsforloebvalg: SagsforloebValg = "alt";
@@ -393,7 +401,13 @@
           {#if sag.gaaafstand_oensket_skole_km !== null}<span class="block text-gray-500 text-xs">Gåafstand {km(sag.gaaafstand_oensket_skole_km)}</span>{/if}
         </Felt>
         <Felt label="Ønsket skole 2">{vis(sag.oensket_skole_2)}</Felt>
-        <Felt label="Søskende på skolen">{vis(sag.soeskende_skole)}</Felt>
+        <Felt label="Søskende på skolen">
+          {#each soeskendeLinjer as l (l.cpr)}
+            <span class="block">{l.tekst}{#if l.oenske}<span class="text-gray-500"> (ønske {l.oenske})</span>{/if}{#if l.beskyttet} <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-700">Beskyttet</span>{/if}</span>
+          {:else}
+            Nej
+          {/each}
+        </Felt>
         <Felt label="Ansøgt anden skole">{jaNej(sag.ansoeger_anden_skole)}</Felt>
         <Felt label="E-mail (PL)">{vis(sag.email_pl)}</Felt>
         <Felt label="E-mail distriktsskole">{vis(sag.email_distriktsskole)}</Felt>

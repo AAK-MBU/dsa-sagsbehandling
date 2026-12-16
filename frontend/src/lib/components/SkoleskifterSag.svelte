@@ -21,6 +21,7 @@
     type TidligereScreening
   } from "$lib/skoleskifter";
   import { getStatusBadgeClass } from "$lib/tableColumnConfig";
+  import { soeskendePaaSkole, type Soeskende } from "$lib/soeskende";
 
   /**
    * One skoleskifter case, as ONE card — laid out like befordringssystemet's
@@ -51,6 +52,14 @@
   export let sprogstoette: { startdato: string; slutdato: string | null }[] = [];
   /** A period covering today — the student card's "Sprogstøttebehov". */
   export let sprogstoettebehovNu = false;
+  /**
+   * The child's siblings, from borgerdata (R33). "Søskende på skolen" shows
+   * those who go to, or will go to, the wanted school; the parents' answer
+   * on the application is only a hint when borgerdata has none (Q105).
+   */
+  export let soeskende: Soeskende[] = [];
+
+  $: soeskendeLinjer = soeskendePaaSkole(soeskende, [sag.oensket_skolekode]);
 
   // R25: which part of Sagsforløb is shown.
   let sagsforloebvalg: SagsforloebValg = "alt";
@@ -470,7 +479,14 @@
         <Felt label="Nuværende klasse">{vis(sag.klassetrin_ansoegning)}{sag.nuvaerende_skoletilbud ? ` · ${sag.nuvaerende_skoletilbud}` : ""}</Felt>
         <Felt label="Ønsket skole">{vis(sag.oensket_skole)}</Felt>
         <Felt label="Skolens afgørelse">{vis(sag.skolens_afgoerelse)}</Felt>
-        <Felt label="Søskende på skolen">{sag.soeskende_paa_skolen ? `Ja${sag.soeskende_klasse ? ` · ${sag.soeskende_klasse}` : ""}` : jaNej(sag.soeskende_paa_skolen)}</Felt>
+        <Felt label="Søskende på skolen">
+          {#each soeskendeLinjer as l (l.cpr)}
+            <span class="block">{l.tekst}{#if l.oenske}<span class="text-gray-500"> (ønske {l.oenske})</span>{/if}{#if l.beskyttet} <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-100 text-red-700">Beskyttet</span>{/if}</span>
+          {:else}
+            Nej
+            {#if sag.soeskende_paa_skolen}<span class="block text-gray-500 text-xs">Ansøgningen: søskende{sag.soeskende_klasse ? ` i ${sag.soeskende_klasse}` : ""}</span>{/if}
+          {/each}
+        </Felt>
         <Felt label="Modersmål (TEA)">
           {sag.modersmaal ?? "Ikke registreret"}
           {#if sag.modersmaal_foraelder}<span class="block text-gray-500 text-xs">Forældre: {sag.modersmaal_foraelder}</span>{/if}

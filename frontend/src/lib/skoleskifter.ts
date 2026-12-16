@@ -94,22 +94,7 @@ export type SkoleskifterDetail = SkoleskifterRow & {
   created_by: string;
 };
 
-export type Soeskende = {
-  cpr: string;
-  adresseringsnavn: string | null;
-  navne_adresse_beskyttelse: boolean | null;
-  skole_navn: string | null;
-  /**
-   * R6, not sent by the backend yet. The first day of the sibling's unbroken
-   * stay at skole_navn, and whether that gives this child søskendegaranti
-   * there (started before 1/8 2025 and still at the school). Missing or null:
-   * the table shows what it has.
-   */
-  skole_startdato?: string | null;
-  soeskendegaranti?: boolean | null;
-  elevklassetrin: string | null;
-  sager: { omraade: string; beskrivelse: string; status_tekst: string; skoletilbud: string | null; dato: string }[];
-};
+// Soeskende moved to $lib/soeskende (R33).
 
 /**
  * The three kinds of case. The robot sets it from the form; the caseworker

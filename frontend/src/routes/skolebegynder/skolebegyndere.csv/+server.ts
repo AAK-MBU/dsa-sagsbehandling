@@ -52,7 +52,7 @@ const COLUMNS: CsvColumn[] = [
   { key: "distriktsskole", header: "Distriktsskole" },
   { key: "oensket_skole", header: "Ønsket skole 1" },
   { key: "oensket_skole_2", header: "Ønsket skole 2" },
-  { key: "soeskende_skole", header: "Skoleønske søskende" },
+  { key: "soeskende_skole", header: "Søskendes skole" },
   { key: "skoletilbud_matrikel", header: "Skoletilbud" },
   { key: "skoletilbudstype_tekst", header: "Skoletilbudstype" },
   { key: "skoleplaceringsaarsag_tekst", header: "Skoletilbudsårsag" },
