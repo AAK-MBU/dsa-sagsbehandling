@@ -3231,7 +3231,9 @@ CROSS APPLY (
 ) b
 JOIN   #elev_info i ON i.cpr = b.cpr;
 
-PRINT CONCAT('Elev_Soeskende: ', (SELECT COUNT(*) FROM [dsa].[Elev_Soeskende]), ' row(s).');
+-- PRINT takes no subquery: count into variables first.
+DECLARE @antal_elev_soeskende INT = (SELECT COUNT(*) FROM [dsa].[Elev_Soeskende]);
+PRINT CONCAT('Elev_Soeskende: ', @antal_elev_soeskende, ' row(s).');
 
 -- The siblings themselves. Children in DSA: their current school period,
 -- since the first day at that school, and next year's school offer.
@@ -3261,8 +3263,9 @@ SELECT cpr, navn, beskyttet, skolekode, klassetrin, klassebetegnelse, skole_star
        kommende_skolekode, kommende_klassetrin, kommende_startdato
 FROM   #gen_soeskende;
 
-PRINT CONCAT('Soeskende: ', (SELECT COUNT(*) FROM [dsa].[Soeskende]), ' row(s), ',
-             (SELECT COUNT(*) FROM #gen_soeskende), ' of them not in DSA.');
+DECLARE @antal_soeskende INT = (SELECT COUNT(*) FROM [dsa].[Soeskende]);
+DECLARE @antal_gen_soeskende INT = (SELECT COUNT(*) FROM #gen_soeskende);
+PRINT CONCAT('Soeskende: ', @antal_soeskende, ' row(s), ', @antal_gen_soeskende, ' of them not in DSA.');
 
 
 /* ------------------------------------------------------------
