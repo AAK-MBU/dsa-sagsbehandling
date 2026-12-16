@@ -14,4 +14,4 @@
   Alle afgørelser
 </a>
 
-<SagVisning skolebegynder={data.skolebegynder} skoleskifter={data.skoleskifter} user={data.user} />
+<SagVisning skolebegynder={data.skolebegynder} skoleskifter={data.skoleskifter} user={data.user} soeskende={data.soeskende ?? []} />

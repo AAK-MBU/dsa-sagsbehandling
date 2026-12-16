@@ -87,6 +87,7 @@ SQL Server, schema `dsa`. There is no migration runner. The scripts are applied 
 - `seed/dev_db_full_creation.sql` is a full schema dump for a fresh dev DB. `seed_lookup_data.sql`, `seed_test_data.sql` and `wipe_all_data.sql` are for dev data.
 - When you add a model column or change a view or procedure, add a migration and update the matching file in `views/` or `stored_procedures/`.
 - `db/formulars/*.yaml` define the school-change application forms.
+- Siblings have one source (R33, migration 013): `view_Soeskende` over `Elev_Soeskende` (who, with history) and `Soeskende` (name, school now and later), both delivered by SAS from borgerdata. The etableringsliste's `Skolebegynder.soeskende_skolekode` is not shown; the etableringsliste only adds a sibling's coming 0. klasse, through the sibling's own skolebegynder case.
 
 ### Frontend (`frontend/src`)
 

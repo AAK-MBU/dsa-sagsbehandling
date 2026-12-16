@@ -1,6 +1,6 @@
 <script lang="ts">
   import { langDato } from "$lib/dates";
-  import type { Soeskende } from "$lib/skoleskifter";
+  import { klasseTekst, type Soeskende } from "$lib/soeskende";
   import { formatCpr } from "$lib/tableColumnConfig";
 
   /**
@@ -8,9 +8,11 @@
    * every area. Replaces the Søskende tab and the separate Forældremyndighed
    * page the header used to switch to.
    *
-   * Siblings are children sharing a custody holder with this one (DSA has no
-   * family register), each with their school and their cases in DSA. R6 adds
-   * the søskendegaranti here.
+   * Siblings come from one source, borgerdata via SAS (R33): children who
+   * share a parent with this one or live at the same address, whether or
+   * not they have a case in DSA. Each with the school now, the school later
+   * if the source has it, and their cases in DSA. R6 adds the
+   * søskendegaranti here.
    */
   export let data;
 
@@ -75,7 +77,7 @@
       <h2 class="font-bold text-[15px]" style="color: #7a2626;">Søskende</h2>
     </div>
     {#if soeskende.length === 0}
-      <p class="px-6 py-5 text-[13px] text-gray-500">Ingen søskende registreret (børn med samme forældremyndighedsindehaver).</p>
+      <p class="px-6 py-5 text-[13px] text-gray-500">Ingen søskende registreret i borgerdata.</p>
     {:else}
       <!-- A table with headings, so an empty cell reads as "no school" and
            not as a stray word. Cases are one per line. Borders and padding
@@ -86,8 +88,10 @@
             <tr class="text-[12px] text-gray-500 bg-gray-50">
               <th class="font-semibold">Navn</th>
               <th class="font-semibold">CPR</th>
+              <th class="font-semibold">Grundlag</th>
               <th class="font-semibold">Nuværende skole</th>
-              <th class="font-semibold">Klassetrin</th>
+              <th class="font-semibold">Klasse</th>
+              <th class="font-semibold">Kommende skole</th>
               <th class="font-semibold">Sager i DSA</th>
             </tr>
           </thead>
@@ -95,16 +99,27 @@
             {#each soeskende as s (s.cpr)}
               <tr class="align-top">
                 <td>
-                  <a href="/elev/{s.cpr}" class="font-semibold text-dsa-700 hover:underline">{s.adresseringsnavn ?? "—"}</a>
+                  {#if s.har_elev}
+                    <a href="/elev/{s.cpr}" class="font-semibold text-dsa-700 hover:underline">{s.adresseringsnavn ?? "—"}</a>
+                  {:else}
+                    <span class="font-semibold text-gray-800">{s.adresseringsnavn ?? "—"}</span>
+                  {/if}
                   {#if s.navne_adresse_beskyttelse}
                     <span class="ml-1.5 inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-red-100 text-red-700">Navne- og adressebeskyttet</span>
                   {/if}
                 </td>
                 <td class="font-mono text-gray-500 whitespace-nowrap">{formatCpr(s.cpr)}</td>
+                <td class="text-gray-700">{s.grundlag ?? "—"}</td>
                 <td class="text-gray-700">
                   {#if s.skole_navn}{s.skole_navn}{skoleDetaljer(s)}{:else}—{/if}
                 </td>
-                <td class="text-gray-700">{s.elevklassetrin ?? "—"}</td>
+                <td class="text-gray-700 whitespace-nowrap">{klasseTekst(s.klassebetegnelse, s.elevklassetrin) || "—"}</td>
+                <td class="text-gray-700">
+                  {#if s.kommende_skole_navn}
+                    {s.kommende_skole_navn}{#if klasseTekst(s.kommende_klassebetegnelse, s.kommende_klassetrin)}, {klasseTekst(s.kommende_klassebetegnelse, s.kommende_klassetrin)}{/if}
+                    {#if s.kommende_startdato}<span class="block text-gray-500 text-xs">Fra {langDato(s.kommende_startdato)}{s.kommende_kilde && s.kommende_kilde !== "Borgerdata" ? ` · ${s.kommende_kilde.toLowerCase()}` : ""}</span>{/if}
+                  {:else}—{/if}
+                </td>
                 <td class="text-gray-700">
                   {#each s.sager as x}
                     <div>{x.beskrivelse} · {x.status_tekst}{x.skoletilbud ? ` · ${x.skoletilbud}` : ""}</div>

@@ -3,7 +3,8 @@ import { error } from "@sveltejs/kit";
 import { afgoerelser, alleSager, erAktiv } from "$lib/elevsag";
 import { backendUserFetcher } from "$lib/server/backendApi";
 import type { SkolebegynderRow } from "$lib/skolebegynder";
-import type { SkoleskifterRow, Soeskende } from "$lib/skoleskifter";
+import type { SkoleskifterRow } from "$lib/skoleskifter";
+import type { Soeskende } from "$lib/soeskende";
 
 import type { LayoutServerLoad } from "./$types";
 

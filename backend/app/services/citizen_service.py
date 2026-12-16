@@ -224,50 +224,59 @@ class CitizenService:
 
     # DSA: not in befordringssystemet.
     def get_soeskende(self, cpr: str) -> list[dict]:
-        """The child's siblings, with their school and their cases in DSA.
+        """The child's siblings, with their schools and their cases in DSA.
 
-        DSA has no family register, so a sibling is a child who shares a
-        custody holder (Foraelder) with this one — the "markering af samme
-        familie" the skoleskifter sketch asks for. Half-siblings with one
-        shared parent count; that is the point, as both families are on the
-        same applications.
+        R33: one source, view_Soeskende — borgerdata delivered by SAS
+        (Elev_Soeskende and Soeskende, migration 013). A sibling shares a
+        parent with the child or lives at the same address (grundlag), and
+        need not have a case in DSA (har_elev).
 
         Returns:
-            One dict per sibling: cpr, adresseringsnavn, protection, skole_navn,
-            elevklassetrin, and ``sager`` — their skolebegynder and skoleskifter
-            cases, newest first, as (omraade, beskrivelse, status_tekst,
-            skoletilbud, dato).
+            One dict per sibling: cpr, adresseringsnavn, protection, grundlag,
+            har_elev, the school now (skolekode, skole_navn, klassetrin,
+            klassebetegnelse, skole_startdato), the school later (kommende_*,
+            and kommende_kilde: "Borgerdata", "Skoletilbud" or "Skoleønske"),
+            and ``sager`` — their skolebegynder and skoleskifter cases, newest
+            first, as (omraade, beskrivelse, status_tekst, skoletilbud, dato).
+            Siblings at school first, the one who started earliest first.
         """
 
         soeskende = self._rows_to_dicts(self.db.execute(
             text("""
-                SELECT DISTINCT
-                    e.cpr,
-                    e.adresseringsnavn,
-                    e.navne_adresse_beskyttelse,
-                    sk.skolenavn AS skole_navn,
-                    e.elevklassetrin
+                SELECT
+                    cpr_soeskende AS cpr,
+                    adresseringsnavn,
+                    navne_adresse_beskyttelse,
+                    grundlag,
+                    har_elev,
+                    skolekode,
+                    skole_navn,
+                    klassetrin AS elevklassetrin,
+                    klassebetegnelse,
+                    skole_startdato,
+                    kommende_skolekode,
+                    kommende_skole_navn,
+                    kommende_klassetrin,
+                    kommende_klassebetegnelse,
+                    kommende_startdato,
+                    kommende_kilde
                 FROM
-                    [dsa].[Foraelder] f1
-                INNER JOIN
-                    [dsa].[Foraelder] f2
-                    ON  f2.cpr_foraelder = f1.cpr_foraelder
-                    AND f2.cpr_elev <> f1.cpr_elev
-                INNER JOIN
-                    -- DSA: the sibling's current school and klassetrin live in
-                    -- Elev_Skolehistorik since migration 006.
-                    [dsa].[view_Elev_Aktuel] e
-                    ON e.cpr = f2.cpr_elev
-                LEFT JOIN
-                    [dsa].[view_Skoler] sk
-                    ON sk.skolekode = e.skolekode
+                    [dsa].[view_Soeskende]
                 WHERE
-                    f1.cpr_elev = :cpr
+                    cpr = :cpr
+                ORDER BY
+                    CASE WHEN skole_startdato IS NULL THEN 1 ELSE 0 END,
+                    skole_startdato,
+                    adresseringsnavn
             """),
             {"cpr": cpr},
         ))
 
         for s in soeskende:
+            # A sibling who is not a child in DSA has no cases here.
+            if not s["har_elev"]:
+                s["sager"] = []
+                continue
             s["sager"] = self._rows_to_dicts(self.db.execute(
                 text("""
                     SELECT

@@ -121,11 +121,18 @@
                             every seventh child was never assessed. Mostly
                             "Generel indsats", some "Fokuseret" and "Særlig".
 
+   Søskende (migration 013), step 6f: Elev_Soeskende and Soeskende, the one
+   source for siblings (R33) — the children in DSA who share a custody
+   holder or an address, plus generated siblings not in DSA: at the wanted
+   school as the skoleskifter applications say (but one), at the
+   etableringsliste's søskendeskole, and younger ones starting in 0. klasse
+   at the wanted school next August.
+
    Statuses are not hand-set except Afsluttet: the cases are inserted as
    "Potentiel skolestarter" and usp_recalculate_skolebegynder_status derives the rest,
    so this file also exercises the status rule.
 
-   Requires migrations 001-012, seed_lookup_data.sql (including
+   Requires migrations 001-013, seed_lookup_data.sql (including
    Skolematrikel) and the stored procedures. The preview in step 8 reads the
    tables, not the views, so it works whichever version of the views is in
    place.
@@ -221,6 +228,13 @@ BEGIN
     RETURN;
 END;
 
+IF OBJECT_ID(N'[dsa].[Soeskende]', N'U') IS NULL
+   OR OBJECT_ID(N'[dsa].[Elev_Soeskende]', N'U') IS NULL
+BEGIN
+    RAISERROR('STOPPET: databasen mangler migration 013 (Soeskende og Elev_Soeskende). Koer 013_soeskende.sql foerst.', 16, 1);
+    RETURN;
+END;
+
 IF COL_LENGTH(N'dsa.Skoleskifter', N'genaabnet') IS NULL
 BEGIN
     RAISERROR('STOPPET: dsa.Skoleskifter mangler kolonnen genaabnet. Koer 012_skoleskifter_afslut_ved_tilbud.sql og stored_procedures foerst.', 16, 1);
@@ -246,6 +260,8 @@ DELETE FROM [dsa].[Elev_Sprogstoettebehov];
 DELETE FROM [dsa].[Elev_Skolehistorik];
 DELETE FROM [dsa].[Elev_Dagtilbudshistorik];
 DELETE FROM [dsa].[Elev_Sprogvurdering];
+DELETE FROM [dsa].[Elev_Soeskende];
+DELETE FROM [dsa].[Soeskende];
 DELETE FROM [dsa].[Foraelder];
 DELETE FROM [dsa].[Elev];
 DELETE FROM [dsa].[Adresse];
@@ -3047,6 +3063,206 @@ SET    krav_paa_befordring = CASE CAST(SUBSTRING(cpr, 7, 3) AS INT) % 4 WHEN 0 T
 WHERE  skoletilbud_matrikel_id IS NOT NULL OR afsluttet_dato IS NOT NULL;
 
 PRINT 'Skoleskifter: fitted to the two flows (6e).';
+
+
+/* ------------------------------------------------------------
+   6f. Siblings (R33, migration 013)
+
+   The one source for siblings: Elev_Soeskende (who) and Soeskende (their
+   name and schools), as SAS delivers them from borgerdata. Built here from
+   the cohort:
+
+     - children in DSA who share a custody holder: "Fælles forælder", and
+       children at the same address: "Samme adresse" — so the twins have
+       both, and the unrelated children sharing an address are papsøskende
+     - an older sibling not in DSA at the wanted school, in the class the
+       application names, for every skoleskifter whose parents answered
+       that a sibling goes there — but one, whose answer borgerdata does not
+       confirm (the case shows "Ansøgningen: ..."); every third of them is
+       to change school next August
+     - an older sibling not in DSA at the school the etableringsliste names
+       (soeskende_skolekode), so the skolebegynder overview still shows
+       "Søskende går her"
+     - a younger sibling not in DSA whom borgerdata has starting in 0. klasse
+       at the wanted school next August, for every fourth other skoleskifter
+
+   A sibling in DSA who has a school offer for next school year is at that
+   school from 1 August in Soeskende (kommende_*). A sibling with an open
+   skolebegynder case gets the school they are to start at from the case,
+   through view_Soeskende, not from here.
+
+   Generated CPR numbers: the applicant's month and last three digits, a
+   day nine later, the birth year from the class, and a 6, 7 or 8 in the
+   seventh place — no child here has one, so they cannot collide.
+------------------------------------------------------------ */
+
+-- The skoleskifter case whose parents' answer borgerdata does not confirm.
+DECLARE @soeskende_kun_ansoegning NVARCHAR(10) =
+    STUFF(N'1204184594', 5, 2, RIGHT(CONCAT('0', CAST(SUBSTRING(N'1204184594', 5, 2) AS INT) + @cpr_aar_skift), 2));
+
+IF OBJECT_ID(N'tempdb..#gen_soeskende') IS NOT NULL DROP TABLE #gen_soeskende;
+
+CREATE TABLE #gen_soeskende (
+    cpr_barn                    VARCHAR(10)   NOT NULL,
+    cpr                         VARCHAR(10)   NOT NULL PRIMARY KEY,
+    navn                        NVARCHAR(200) NOT NULL,
+    beskyttet                   BIT           NULL,
+    foedt                       DATE          NOT NULL,
+    skolekode                   INT           NULL,
+    klassetrin                  NVARCHAR(20)  NULL,
+    klassebetegnelse            NVARCHAR(50)  NULL,
+    skole_startdato             DATE          NULL,
+    kommende_skolekode          INT           NULL,
+    kommende_klassetrin         NVARCHAR(20)  NULL,
+    kommende_startdato          DATE          NULL
+);
+
+-- Older siblings at the wanted school, as the application says (digit 7).
+INSERT INTO #gen_soeskende
+    (cpr_barn, cpr, navn, beskyttet, foedt, skolekode, klassetrin, klassebetegnelse, skole_startdato,
+     kommende_skolekode, kommende_klassetrin, kommende_startdato)
+SELECT
+    ss.cpr,
+    CONCAT(d.dd, SUBSTRING(ss.cpr, 3, 2), RIGHT(CONCAT('0', g.aar % 100), 2), N'7', RIGHT(ss.cpr, 3)),
+    CONCAT(CHOOSE(nn.n % 8 + 1, N'Jonas', N'Sara', N'Adam', N'Lina', N'Yusuf', N'Maya', N'Omar', N'Nora'),
+           N' ', RIGHT(e.adresseringsnavn, CHARINDEX(N' ', REVERSE(e.adresseringsnavn)) - 1)),
+    e.navne_adresse_beskyttelse,
+    DATEFROMPARTS(g.aar, CAST(SUBSTRING(ss.cpr, 3, 2) AS INT), d.dag),
+    ss.oensket_skolekode,
+    CONCAT(t.trin, N'.'),
+    ss.soeskende_klasse,
+    DATEFROMPARTS(@skoleaar - 1 - t.trin, 8, 1),
+    CASE WHEN nn.n % 3 = 0 AND t.trin < 9
+         THEN CASE WHEN ss.oensket_skolekode = 751044 THEN 751014 ELSE 751044 END END,
+    CASE WHEN nn.n % 3 = 0 AND t.trin < 9 THEN CONCAT(t.trin + 1, N'.') END,
+    CASE WHEN nn.n % 3 = 0 AND t.trin < 9 THEN DATEFROMPARTS(@skoleaar, 8, 1) END
+FROM [dsa].[Skoleskifter] ss
+JOIN [dsa].[Elev] e ON e.cpr = ss.cpr
+CROSS APPLY (SELECT CAST(SUBSTRING(ss.cpr, 7, 3) AS INT) AS n) nn
+CROSS APPLY (SELECT TRY_CAST(LEFT(ss.soeskende_klasse, CHARINDEX(N'.', ss.soeskende_klasse + N'.') - 1) AS INT) AS trin) t
+CROSS APPLY (SELECT @skoleaar - 7 - t.trin AS aar) g
+CROSS APPLY (SELECT (CAST(LEFT(ss.cpr, 2) AS INT) + 8) % 28 + 1 AS dag) dg
+CROSS APPLY (SELECT dg.dag, RIGHT(CONCAT('0', dg.dag), 2) AS dd) d
+WHERE ss.soeskende_paa_skolen = 1
+  AND ss.oensket_skolekode IS NOT NULL
+  AND t.trin IS NOT NULL
+  AND ss.cpr <> @soeskende_kun_ansoegning;
+
+-- Older siblings at the etableringsliste's søskendeskole (digit 8).
+INSERT INTO #gen_soeskende
+    (cpr_barn, cpr, navn, beskyttet, foedt, skolekode, klassetrin, klassebetegnelse, skole_startdato)
+SELECT
+    sb.cpr,
+    CONCAT(d.dd, SUBSTRING(sb.cpr, 3, 2), RIGHT(CONCAT('0', g.aar % 100), 2), N'8', RIGHT(sb.cpr, 3)),
+    CONCAT(CHOOSE(nn.n % 8 + 1, N'Nora', N'Ali', N'Maya', N'Jonas', N'Lina', N'Adam', N'Sara', N'Yusuf'),
+           N' ', RIGHT(e.adresseringsnavn, CHARINDEX(N' ', REVERSE(e.adresseringsnavn)) - 1)),
+    e.navne_adresse_beskyttelse,
+    DATEFROMPARTS(g.aar, CAST(SUBSTRING(sb.cpr, 3, 2) AS INT), d.dag),
+    sb.soeskende_skolekode,
+    CONCAT(t.trin, N'.'),
+    CONCAT(t.trin, N'.', CHOOSE(nn.n % 3 + 1, N'A', N'B', N'C')),
+    DATEFROMPARTS(@skoleaar - 1 - t.trin, 8, 1)
+FROM (SELECT cpr, MAX(soeskende_skolekode) AS soeskende_skolekode
+      FROM [dsa].[Skolebegynder]
+      WHERE soeskende_skolekode IS NOT NULL AND aktiv = 1
+      GROUP BY cpr) sb
+JOIN [dsa].[Elev] e ON e.cpr = sb.cpr
+CROSS APPLY (SELECT CAST(SUBSTRING(sb.cpr, 7, 3) AS INT) AS n) nn
+CROSS APPLY (SELECT 1 + nn.n % 7 AS trin) t
+CROSS APPLY (SELECT @skoleaar - 7 - t.trin AS aar) g
+CROSS APPLY (SELECT (CAST(LEFT(sb.cpr, 2) AS INT) + 8) % 28 + 1 AS dag) dg
+CROSS APPLY (SELECT dg.dag, RIGHT(CONCAT('0', dg.dag), 2) AS dd) d;
+
+-- Younger siblings starting in 0. klasse at the wanted school (digit 6).
+INSERT INTO #gen_soeskende
+    (cpr_barn, cpr, navn, beskyttet, foedt, kommende_skolekode, kommende_klassetrin, kommende_startdato)
+SELECT
+    ss.cpr,
+    CONCAT(d.dd, SUBSTRING(ss.cpr, 3, 2), RIGHT(CONCAT('0', (@skoleaar - 6) % 100), 2), N'6', RIGHT(ss.cpr, 3)),
+    CONCAT(CHOOSE(nn.n % 6 + 1, N'Mira', N'Ilyas', N'Hana', N'Elias', N'Zara', N'Noah'),
+           N' ', RIGHT(e.adresseringsnavn, CHARINDEX(N' ', REVERSE(e.adresseringsnavn)) - 1)),
+    e.navne_adresse_beskyttelse,
+    DATEFROMPARTS(@skoleaar - 6, CAST(SUBSTRING(ss.cpr, 3, 2) AS INT), d.dag),
+    ss.oensket_skolekode,
+    N'0.',
+    DATEFROMPARTS(@skoleaar, 8, 1)
+FROM [dsa].[Skoleskifter] ss
+JOIN [dsa].[Elev] e ON e.cpr = ss.cpr
+CROSS APPLY (SELECT CAST(SUBSTRING(ss.cpr, 7, 3) AS INT) AS n) nn
+CROSS APPLY (SELECT (CAST(LEFT(ss.cpr, 2) AS INT) + 8) % 28 + 1 AS dag) dg
+CROSS APPLY (SELECT dg.dag, RIGHT(CONCAT('0', dg.dag), 2) AS dd) d
+WHERE COALESCE(ss.soeskende_paa_skolen, 0) = 0
+  AND ss.oensket_skolekode IS NOT NULL
+  AND nn.n % 4 = 0;
+
+-- Who is whose sibling. Children in DSA with a shared custody holder, from
+-- the younger one's birth.
+INSERT INTO [dsa].[Elev_Soeskende] (cpr, cpr_soeskende, grundlag, gyldig_fra, gyldig_til)
+SELECT DISTINCT f1.cpr_elev, f2.cpr_elev, N'Fælles forælder',
+       CASE WHEN i1.foedt > i2.foedt THEN i1.foedt ELSE i2.foedt END, @aaben
+FROM   [dsa].[Foraelder] f1
+JOIN   [dsa].[Foraelder] f2 ON f2.cpr_foraelder = f1.cpr_foraelder AND f2.cpr_elev <> f1.cpr_elev
+JOIN   #elev_info i1 ON i1.cpr = f1.cpr_elev
+JOIN   #elev_info i2 ON i2.cpr = f2.cpr_elev;
+
+-- Children in DSA at the same address, since the later of them came to
+-- Denmark.
+INSERT INTO [dsa].[Elev_Soeskende] (cpr, cpr_soeskende, grundlag, gyldig_fra, gyldig_til)
+SELECT e1.cpr, e2.cpr, N'Samme adresse',
+       CASE WHEN i1.dk_fra > i2.dk_fra THEN i1.dk_fra ELSE i2.dk_fra END, @aaben
+FROM   [dsa].[Elev] e1
+JOIN   [dsa].[Elev] e2 ON e2.adresse_id = e1.adresse_id AND e2.cpr <> e1.cpr
+JOIN   #elev_info i1 ON i1.cpr = e1.cpr
+JOIN   #elev_info i2 ON i2.cpr = e2.cpr;
+
+-- The generated siblings: of the applicant, and of the applicant's siblings
+-- through a custody holder (the same family).
+INSERT INTO [dsa].[Elev_Soeskende] (cpr, cpr_soeskende, grundlag, gyldig_fra, gyldig_til)
+SELECT DISTINCT b.cpr, g.cpr, N'Fælles forælder',
+       CASE WHEN g.foedt > i.foedt THEN g.foedt ELSE i.foedt END, @aaben
+FROM   #gen_soeskende g
+CROSS APPLY (
+    SELECT g.cpr_barn AS cpr
+    UNION
+    SELECT f2.cpr_elev
+    FROM   [dsa].[Foraelder] f1
+    JOIN   [dsa].[Foraelder] f2 ON f2.cpr_foraelder = f1.cpr_foraelder AND f2.cpr_elev <> f1.cpr_elev
+    WHERE  f1.cpr_elev = g.cpr_barn
+) b
+JOIN   #elev_info i ON i.cpr = b.cpr;
+
+PRINT CONCAT('Elev_Soeskende: ', (SELECT COUNT(*) FROM [dsa].[Elev_Soeskende]), ' row(s).');
+
+-- The siblings themselves. Children in DSA: their current school period,
+-- since the first day at that school, and next year's school offer.
+INSERT INTO [dsa].[Soeskende]
+    (cpr, adresseringsnavn, navne_adresse_beskyttelse, skolekode, klassetrin, klassebetegnelse, skole_startdato,
+     kommende_skolekode, kommende_klassetrin, kommende_klassebetegnelse, kommende_startdato)
+SELECT e.cpr, e.adresseringsnavn, e.navne_adresse_beskyttelse,
+       h.skolekode, h.elevklassetrin, h.klassebetegnelse,
+       (SELECT MIN(x.gyldig_fra) FROM [dsa].[Elev_Skolehistorik] x
+        WHERE x.cpr = e.cpr AND x.skolekode = h.skolekode),
+       k.skolekode, k.klassetrin, k.spor, k.startdato
+FROM   [dsa].[Elev] e
+LEFT JOIN [dsa].[Elev_Skolehistorik] h ON h.cpr = e.cpr AND h.gyldig_til IS NULL
+OUTER APPLY (
+    SELECT TOP (1) tm.skolekode, ss.klassetrin, ss.spor, DATEFROMPARTS(@skoleaar, 8, 1) AS startdato
+    FROM   [dsa].[Skoleskifter] ss
+    JOIN   [dsa].[Skolematrikel] tm ON tm.matrikel_id = ss.skoletilbud_matrikel_id
+    WHERE  ss.cpr = e.cpr AND ss.skoleaar = @skoleaar
+    ORDER BY ss.modtaget_tidspunkt DESC
+) k
+WHERE  e.cpr IN (SELECT cpr_soeskende FROM [dsa].[Elev_Soeskende]);
+
+INSERT INTO [dsa].[Soeskende]
+    (cpr, adresseringsnavn, navne_adresse_beskyttelse, skolekode, klassetrin, klassebetegnelse, skole_startdato,
+     kommende_skolekode, kommende_klassetrin, kommende_startdato)
+SELECT cpr, navn, beskyttet, skolekode, klassetrin, klassebetegnelse, skole_startdato,
+       kommende_skolekode, kommende_klassetrin, kommende_startdato
+FROM   #gen_soeskende;
+
+PRINT CONCAT('Soeskende: ', (SELECT COUNT(*) FROM [dsa].[Soeskende]), ' row(s), ',
+             (SELECT COUNT(*) FROM #gen_soeskende), ' of them not in DSA.');
 
 
 /* ------------------------------------------------------------
