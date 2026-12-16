@@ -30,8 +30,12 @@ GO
     "!" on the Ændringer tab.
 
     The child's columns come from view_Elev_Aktuel (migration 006): Elev
-    plus the current period of each Elev_* history table. Depends on it and
-    on view_Skoler: create those first.
+    plus the current period of each Elev_* history table. Depends on it, on
+    view_Skoler and on view_Soeskende: create those first.
+
+    soeskende_skole and soeskende_paa_oensket_skole come from view_Soeskende
+    (R33, migration 013), so siblings have one source: borgerdata. The
+    etableringsliste's soeskende_skolekode is no longer shown.
 
     genaabnet (migration 009) is 1 on a reopened case, which does not close
     itself until skoletilbud, type or befordring changes (R18) — the case
@@ -84,8 +88,16 @@ SELECT
     os.skolenavn                      AS oensket_skole,
     sb.oensket_skolekode_2,
     os2.skolenavn                     AS oensket_skole_2,
-    sb.soeskende_skolekode,
-    ss.skolenavn                      AS soeskende_skole,
+    -- Siblings (R33): from view_Soeskende, not the etableringsliste. Every
+    -- school a sibling goes to now or will go to, and whether one of them is
+    -- the wanted school (ønske 1 or 2).
+    sos.soeskende_skole,
+    CAST(CASE WHEN EXISTS (
+        SELECT 1 FROM [dsa].[view_Soeskende] vs
+        WHERE  vs.cpr = sb.cpr
+          AND  (vs.skolekode IN (sb.oensket_skolekode, sb.oensket_skolekode_2)
+                OR vs.kommende_skolekode IN (sb.oensket_skolekode, sb.oensket_skolekode_2))
+    ) THEN 1 ELSE 0 END AS BIT)       AS soeskende_paa_oensket_skole,
     sb.ansoeger_anden_skole,
 
     -- Case work
@@ -145,9 +157,15 @@ LEFT JOIN
 LEFT JOIN
     [dsa].[view_Skoler] os2
     ON os2.skolekode = sb.oensket_skolekode_2
-LEFT JOIN
-    [dsa].[view_Skoler] ss
-    ON ss.skolekode = sb.soeskende_skolekode
+OUTER APPLY (
+    SELECT STRING_AGG(k.skolenavn, N', ') WITHIN GROUP (ORDER BY k.skolenavn) AS soeskende_skole
+    FROM (
+        SELECT DISTINCT n.skolenavn
+        FROM   [dsa].[view_Soeskende] vs
+        CROSS APPLY (VALUES (vs.skole_navn), (vs.kommende_skole_navn)) n (skolenavn)
+        WHERE  vs.cpr = sb.cpr AND n.skolenavn IS NOT NULL
+    ) k
+) sos
 LEFT JOIN
     [dsa].[Skolematrikel] tm
     ON tm.matrikel_id = sb.skoletilbud_matrikel_id

@@ -59,8 +59,9 @@ class SkolebegynderOverviewRecord(BaseModel):
     oensket_skole: str | None = None
     oensket_skolekode_2: int | None = None
     oensket_skole_2: str | None = None
-    soeskende_skolekode: int | None = None
+    # R33: from view_Soeskende (borgerdata), not the etableringsliste.
     soeskende_skole: str | None = None
+    soeskende_paa_oensket_skole: bool = False
     ansoeger_anden_skole: bool | None = None
 
     skoletilbud_matrikel_id: int | None = None
