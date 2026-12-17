@@ -91,7 +91,17 @@ SELECT
     -- Siblings (R33): from view_Soeskende, not the etableringsliste. Every
     -- school a sibling goes to now or will go to, and whether one of them is
     -- the wanted school (ønske 1 or 2).
-    sos.soeskende_skole,
+    -- FOR XML PATH, not STRING_AGG: the DSA database rejects STRING_AGG's
+    -- separator (Msg 8116).
+    STUFF((
+        SELECT N', ' + n.skolenavn
+        FROM   [dsa].[view_Soeskende] vs
+        CROSS APPLY (VALUES (vs.skole_navn), (vs.kommende_skole_navn)) n (skolenavn)
+        WHERE  vs.cpr = sb.cpr AND n.skolenavn IS NOT NULL
+        GROUP BY n.skolenavn
+        ORDER BY n.skolenavn
+        FOR XML PATH(''), TYPE
+    ).value('.', 'NVARCHAR(MAX)'), 1, 2, N'') AS soeskende_skole,
     CAST(CASE WHEN EXISTS (
         SELECT 1 FROM [dsa].[view_Soeskende] vs
         WHERE  vs.cpr = sb.cpr
@@ -157,15 +167,6 @@ LEFT JOIN
 LEFT JOIN
     [dsa].[view_Skoler] os2
     ON os2.skolekode = sb.oensket_skolekode_2
-OUTER APPLY (
-    SELECT STRING_AGG(k.skolenavn, N', ') WITHIN GROUP (ORDER BY k.skolenavn) AS soeskende_skole
-    FROM (
-        SELECT DISTINCT n.skolenavn
-        FROM   [dsa].[view_Soeskende] vs
-        CROSS APPLY (VALUES (vs.skole_navn), (vs.kommende_skole_navn)) n (skolenavn)
-        WHERE  vs.cpr = sb.cpr AND n.skolenavn IS NOT NULL
-    ) k
-) sos
 LEFT JOIN
     [dsa].[Skolematrikel] tm
     ON tm.matrikel_id = sb.skoletilbud_matrikel_id
